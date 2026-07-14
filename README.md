@@ -1,122 +1,127 @@
-# 🚀 ArgoCD Developer Self-Service Platform
+# 🚀 ArgoCD Self-Service for Multi-Team Kubernetes Environments
 
-A lightweight Internal Developer Platform (IDP) approach using **ArgoCD, Keycloak, Kubernetes RBAC, and GitOps principles** to enable developer self-service deployments while maintaining security, governance, and operational control.
+A reference implementation demonstrating how **ArgoCD**, **Keycloak**, and **Kubernetes** can be combined to provide secure, self-service application deployments for multiple development teams using GitOps.
+
+The objective is to enable development teams to deploy and manage their own applications without granting unrestricted ArgoCD administrator access, while maintaining centralized authentication, authorization, and governance.
 
 ---
 
 # 📌 Problem Statement
 
-As Kubernetes adoption grows within engineering teams, developers need faster and safer ways to deploy applications without depending on the platform team for every change.
+ArgoCD makes GitOps deployments simple, but in shared Kubernetes environments a common challenge quickly emerges:
 
-However, providing direct Kubernetes access introduces challenges:
+* Developers need the ability to deploy and manage their own applications.
+* Platform teams must prevent unrestricted access to the Kubernetes cluster.
+* Teams should only see and manage their own applications.
+* Authentication should integrate with the organization's existing identity provider.
+* Access should be auditable and centrally managed.
 
-* Excessive permissions
-* Risk of accidental cluster changes
-* Inconsistent deployment practices
-* Limited visibility and auditability
-* Increased operational workload for platform teams
+Granting every developer administrator privileges in ArgoCD is neither scalable nor secure.
 
-Building a full Internal Developer Platform (IDP) requires significant investment and organizational maturity.
-
-This project explores an incremental approach:
-
-> Enable developer self-service capabilities through ArgoCD while maintaining centralized governance and security controls.
+This project demonstrates one approach to solving that problem using **Keycloak**, **OIDC**, **ArgoCD Projects**, and **Role-Based Access Control (RBAC)**.
 
 ---
 
 # 💡 Solution Overview
 
-This platform provides developers with self-service application management through:
+The solution combines identity management with GitOps to provide secure self-service deployments.
 
-* **ArgoCD** for GitOps-based application delivery
-* **Keycloak** for centralized authentication and identity management
-* **OIDC integration** for SSO authentication
-* **ArgoCD Projects and RBAC** for authorization boundaries
-* **Kubernetes namespaces** for workload isolation
-* **Grafana access** for application and platform visibility
+Each development team receives:
 
-Developers can deploy and manage applications without requiring Kubernetes administrator privileges.
+* A Keycloak group
+* A dedicated ArgoCD Project
+* Team-specific RBAC policies
+* Isolated Kubernetes namespaces
+
+Developers authenticate using their corporate identity through Keycloak. Their group membership determines which ArgoCD Project they can access and which applications they are allowed to manage.
+
+Platform administrators retain control over cluster-wide resources while development teams independently manage their own workloads.
 
 ---
 
-# 🏗️ Architecture
+# 🏗️ Platform Architecture
 
 ```mermaid
 flowchart LR
 
-Developer[Developer]
+    subgraph Teams["Development Teams"]
+        DATA["Data Team"]
+        ETL["ETL Team"]
+        DEVOPS["DevOps Team"]
+        COLLAB["Collaboration Team"]
+    end
 
-LDAP[Enterprise LDAP]
+    subgraph Identity["Identity & Authentication"]
+        LDAP["LDAP / Enterprise Identity"]
+        KC["Keycloak"]
+    end
 
-Keycloak[Keycloak Identity Provider]
+    subgraph GitOps["GitOps Platform"]
+        ARGO["ArgoCD"]
+        RBAC["RBAC Policies"]
+        PROJECTS["ArgoCD Projects"]
+    end
 
-ArgoCD[ArgoCD GitOps Platform]
+    subgraph Cluster["Kubernetes Cluster"]
+        NS1["Data Namespace"]
+        NS2["ETL Namespace"]
+        NS3["DevOps Namespace"]
+        NS4["Collaboration Namespace"]
+    end
 
-RBAC[ArgoCD RBAC Engine]
+    DATA --> KC
+    ETL --> KC
+    DEVOPS --> KC
+    COLLAB --> KC
 
-Projects[ArgoCD Projects]
+    LDAP --> KC
 
-Namespaces[Kubernetes Namespaces]
+    KC -->|OIDC| ARGO
 
-Apps[Application Deployments]
+    ARGO --> RBAC
 
-Grafana[Grafana Dashboards]
+    RBAC --> PROJECTS
 
-
-Developer --> Keycloak
-
-LDAP --> Keycloak
-
-Keycloak --> ArgoCD
-
-ArgoCD --> RBAC
-
-RBAC --> Projects
-
-Projects --> Namespaces
-
-Namespaces --> Apps
-
-Keycloak --> Grafana
+    PROJECTS --> NS1
+    PROJECTS --> NS2
+    PROJECTS --> NS3
+    PROJECTS --> NS4
 ```
 
 ---
 
 # 🔐 Access Control Model
 
-The platform uses identity groups to map users into controlled ArgoCD roles.
+Authentication is performed through Keycloak using OpenID Connect (OIDC).
 
-Each engineering team receives:
+Authorization is enforced through ArgoCD RBAC and ArgoCD Projects.
 
-* A Keycloak group
-* An ArgoCD role
-* An ArgoCD project
-* Scoped application permissions
+| Team                    | Keycloak Group         | ArgoCD Project  | Access                            |
+| ----------------------- | ---------------------- | --------------- | --------------------------------- |
+| Data                    | `/Users/Data`          | `data`          | Manage Data applications          |
+| ETL                     | `/Users/ETL`           | `etl`           | Manage ETL applications           |
+| DevOps                  | `/Users/Devops`        | `devops`        | Manage DevOps applications        |
+| Collaboration           | `/Users/Collaboration` | `collaboration` | Manage Collaboration applications |
+| Platform Administrators | `/Admin`               | Administrator   | Full platform administration      |
 
-Example:
-
-| Team            | Identity Group         | ArgoCD Project | Permissions                       |
-| --------------- | ---------------------- | -------------- | --------------------------------- |
-| Data            | `/Users/Data`          | data           | Manage Data applications          |
-| ETL             | `/Users/ETL`           | etl            | Manage ETL applications           |
-| DevOps          | `/Users/Devops`        | devops         | Manage DevOps applications        |
-| Collaboration   | `/Users/Collaboration` | collaboration  | Manage Collaboration applications |
-| Platform Admins | `/Admin`               | admin          | Full platform access              |
+Each team's permissions are restricted to their own project and application resources.
 
 ---
 
-# 🧩 Components
+# ⚙️ Platform Capabilities
 
-| Component          | Purpose                                |
-| ------------------ | -------------------------------------- |
-| ArgoCD             | GitOps continuous delivery platform    |
-| Keycloak           | Identity provider and group management |
-| OIDC               | Authentication integration             |
-| ArgoCD Projects    | Application isolation and governance   |
-| ArgoCD RBAC        | Authorization control                  |
-| Kubernetes         | Application execution platform         |
-| Grafana            | Read-only observability access         |
-| Rancher (Optional) | Cluster and namespace management       |
+This implementation demonstrates:
+
+* ✅ GitOps-based application delivery
+* ✅ Single Sign-On (SSO) with Keycloak
+* ✅ OIDC authentication
+* ✅ Team-based access control
+* ✅ ArgoCD Project isolation
+* ✅ Role-Based Access Control (RBAC)
+* ✅ Namespace isolation
+* ✅ Centralized identity management
+* ✅ Git-based deployment auditing
+* ✅ Multi-team application management
 
 ---
 
@@ -127,11 +132,7 @@ argocd-self-service-platform/
 
 ├── README.md
 │
-├── architecture/
-│   └── diagrams
-│
 ├── manifests/
-│   │
 │   ├── argocd/
 │   │   ├── project.yaml
 │   │   └── values.yaml
@@ -139,261 +140,131 @@ argocd-self-service-platform/
 │   └── keycloak/
 │       └── realm-export.json
 │
-├── docs/
-│   ├── access-model.md
-│   ├── onboarding.md
-│   └── design-decisions.md
-│
-└── examples/
-    └── sample-application/
+└── docs/
+    ├── access-model.md
+    ├── onboarding.md
+    └── design-decisions.md
 ```
 
 ---
 
-# ⚙️ Installation Overview
+# 🧩 Components
 
-## Prerequisites
-
-The following components should already be available:
-
-* Kubernetes cluster
-* ArgoCD installation
-* Keycloak instance
-* LDAP identity source (optional)
-* Ingress controller
-* Git repository containing applications
-
----
-
-# Install ArgoCD
-
-Example installation:
-
-```bash
-kubectl create namespace argocd
-
-kubectl apply \
--n argocd \
--f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-```
+| Component       | Purpose                                |
+| --------------- | -------------------------------------- |
+| ArgoCD          | GitOps application deployment          |
+| Keycloak        | Authentication and identity management |
+| OIDC            | Single Sign-On integration             |
+| ArgoCD Projects | Team isolation                         |
+| ArgoCD RBAC     | Authorization and permissions          |
+| Kubernetes      | Application runtime                    |
+| Git Repository  | Source of truth for deployments        |
 
 ---
 
-# Configure Identity Provider
+# ⚖️ Security Principles
 
-ArgoCD is configured with Keycloak through OIDC.
+The platform follows several core security principles:
 
-Example:
+* Least privilege access
+* Separation of duties
+* Team isolation
+* Identity-based authorization
+* Centralized authentication
+* Git-based audit trail
+* Controlled deployment boundaries
 
-```yaml
-oidc.config: |
-  name: Keycloak
-  issuer: https://keycloak.example.com/realms/platform
-  clientID: argocd
-  requestedScopes:
-    - openid
-    - profile
-    - email
-    - groups
-```
+Platform administrators manage the platform.
 
-Users authenticate through Keycloak and their group memberships determine their ArgoCD permissions.
-
----
-
-# ArgoCD Project Model
-
-Each team receives an isolated ArgoCD project.
-
-Example:
-
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: AppProject
-
-metadata:
-  name: data
-  namespace: argocd
-
-spec:
-
-  description: Data team applications
-
-  sourceRepos:
-    - "*"
-
-  destinations:
-
-    - namespace: data
-      server: https://kubernetes.example.com
-```
-
----
-
-# RBAC Model
-
-Example authorization flow:
-
-```text
-User
-
-↓
-
-Keycloak Group
-
-↓
-
-OIDC Groups Claim
-
-↓
-
-ArgoCD Role
-
-↓
-
-ArgoCD Project
-
-↓
-
-Kubernetes Namespace
-
-↓
-
-Application Deployment
-```
-
-This ensures:
-
-* Developers manage their own applications
-* Teams cannot access unrelated workloads
-* Cluster administration remains controlled
+Development teams manage only their own applications.
 
 ---
 
 # 🧠 Design Decisions
 
-## Why ArgoCD?
+The architecture is intentionally designed around several principles:
 
-ArgoCD provides:
+### Centralized Identity
 
-* Declarative deployments
-* Git-based audit history
-* Kubernetes-native workflows
-* Automated synchronization
+Authentication is delegated to Keycloak to simplify user lifecycle management and integrate with existing enterprise identity providers.
 
----
+### Project Isolation
 
-## Why Keycloak?
+Each team receives a dedicated ArgoCD Project, providing logical boundaries between application ownership and deployment permissions.
 
-Keycloak was selected because:
+### GitOps as the Deployment Model
 
-* It integrates with existing identity providers
-* Supports OIDC authentication
-* Provides group-based authorization
-* Separates identity management from Kubernetes
+All deployments originate from Git repositories, providing version control, auditability, and repeatable deployments.
 
----
+### No Direct Cluster Administration
 
-## Why not provide Kubernetes access directly?
+Developers interact with ArgoCD rather than Kubernetes directly, reducing operational risk while preserving deployment autonomy.
 
-Direct Kubernetes access exposes developers to:
+Additional implementation details are available in:
 
-* Cluster-level resources
-* Security risks
-* Configuration drift
-
-Instead, developers interact with the application delivery layer.
+* `docs/design-decisions.md`
+* `docs/access-model.md`
+* `docs/onboarding.md`
 
 ---
 
-# 🚀 Evolution Towards a Full IDP
+# 🚀 Getting Started
 
-This project represents an incremental approach toward a complete Internal Developer Platform.
+This repository provides a reference implementation.
 
-Possible evolution:
+The manifests included demonstrate how to configure:
 
-```text
-Phase 1
+* ArgoCD Projects
+* Team RBAC
+* Keycloak realm configuration
+* OIDC authentication
+* Group-to-role mappings
 
-ArgoCD + RBAC Self-Service
-
-        ↓
-
-Phase 2
-
-Automated Namespace Provisioning
-
-        ↓
-
-Phase 3
-
-Application Templates
-
-        ↓
-
-Phase 4
-
-Developer Portal
-
-(Backstage / Custom Portal)
-```
-
----
-
-# 🔒 Security Principles
-
-The platform follows:
-
-✅ Least privilege access
-✅ Separation of duties
-✅ Identity-based authorization
-✅ Git-based audit trails
-✅ Controlled deployment boundaries
-✅ No direct cluster administration for developers
-
----
-
-# 🧪 Future Improvements
-
-Planned enhancements:
-
-* Automated namespace provisioning
-* ApplicationSet-based onboarding
-* Backstage developer portal integration
-* Kyverno policy enforcement
-* Automated application templates
-* Self-service environment creation
+Adapt the configuration to your own Kubernetes environment, identity provider, and organizational structure.
 
 ---
 
 # 📚 Lessons Learned
 
-* Self-service does not require a complete IDP from day one.
-* GitOps provides a strong foundation for developer autonomy.
-* Identity integration is critical for scalable platform access.
-* RBAC design should reflect team ownership boundaries.
-* Platform engineering is about enabling teams while maintaining operational safety.
+Building secure self-service platforms requires balancing developer autonomy with operational governance.
+
+Some key takeaways from this implementation include:
+
+* Identity should be centralized.
+* Authorization should be based on team ownership.
+* Developers should manage applications, not platform infrastructure.
+* GitOps provides both operational consistency and deployment auditability.
+* Well-defined project boundaries simplify multi-team Kubernetes operations.
 
 ---
-# 📚 References
 
-- [ArgoCD SSO with Keycloak](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/keycloak/)
-- [Keycloak Group Mapper Guide](https://www.keycloak.org/docs/latest/server_admin/#_ldap_mappers)
-- [Grafana Authentication with Keycloak](https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-authentication/keycloak/)
-- [ArgoCD RBAC Documentation](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/)
+## 🧾 References
+
+The following resources were used as references while designing and implementing this solution:
+
+* [ArgoCD User Management – Keycloak Integration](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/keycloak/)
+* [ArgoCD Role-Based Access Control (RBAC)](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/)
+* [ArgoCD Projects Documentation](https://argo-cd.readthedocs.io/en/stable/user-guide/projects/)
+* [ArgoCD OIDC Configuration](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/)
+* [Keycloak Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/)
+* [Keycloak LDAP User Federation](https://www.keycloak.org/docs/latest/server_admin/#_ldap)
+* [Keycloak Group Mapper Guide](https://www.keycloak.org/docs/latest/server_admin/#_ldap_mappers)
+* [OpenID Connect (OIDC) Core Specification](https://openid.net/specs/openid-connect-core-1_0.html)
+* [Kubernetes Role-Based Access Control (RBAC)](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
+* [Kubernetes Namespaces](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/)
+
+
 ---
 
-# Author
+# 👤 Author
 
 **Charlmex**
 
-Platform Engineer focused on:
+Platform Engineer specializing in:
 
-* Kubernetes platforms
+* Kubernetes
 * GitOps
+* ArgoCD
 * Cloud-native infrastructure
-* Secure automation
-* Healthcare technology platforms
-
----
-
+* Platform engineering
+* Secure application delivery
