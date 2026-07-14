@@ -1,370 +1,399 @@
-# 🚀 ArgoCD + Keycloak Self-Service Kubernetes Platform
+# 🚀 ArgoCD Developer Self-Service Platform
 
-This project demonstrates how to design and implement a **self-service developer platform** using:
-
-- [ArgoCD](https://argo-cd.readthedocs.io/) for GitOps-based application deployment
-- [Keycloak](https://www.keycloak.org/) for authentication and group-based RBAC
-- [Grafana](https://grafana.com/) for read-only access to cluster observability dashboards
-
-It enables development teams to deploy and manage their applications within Kubernetes **without cluster-admin privileges**, maintaining security, isolation, and auditability.
+A lightweight Internal Developer Platform (IDP) approach using **ArgoCD, Keycloak, Kubernetes RBAC, and GitOps principles** to enable developer self-service deployments while maintaining security, governance, and operational control.
 
 ---
 
-## 🧠 Overview
+# 📌 Problem Statement
 
-ArgoCD is integrated with **Keycloak** for SSO authentication (backed by LDAP).  
-Access to ArgoCD resources is managed through **Keycloak groups** mapped to ArgoCD **roles and projects**.
+As Kubernetes adoption grows within engineering teams, developers need faster and safer ways to deploy applications without depending on the platform team for every change.
 
-Each team — *Data*, *ETL*, *DevOps*, and *Collaboration* — is mapped to:
-- A **Keycloak group** (via LDAP)
-- A corresponding **ArgoCD project and role**
-- Limited permissions according to the principle of least privilege
+However, providing direct Kubernetes access introduces challenges:
+
+* Excessive permissions
+* Risk of accidental cluster changes
+* Inconsistent deployment practices
+* Limited visibility and auditability
+* Increased operational workload for platform teams
+
+Building a full Internal Developer Platform (IDP) requires significant investment and organizational maturity.
+
+This project explores an incremental approach:
+
+> Enable developer self-service capabilities through ArgoCD while maintaining centralized governance and security controls.
 
 ---
 
-## 🧩 Architecture Diagram (Mermaid)
+# 💡 Solution Overview
+
+This platform provides developers with self-service application management through:
+
+* **ArgoCD** for GitOps-based application delivery
+* **Keycloak** for centralized authentication and identity management
+* **OIDC integration** for SSO authentication
+* **ArgoCD Projects and RBAC** for authorization boundaries
+* **Kubernetes namespaces** for workload isolation
+* **Grafana access** for application and platform visibility
+
+Developers can deploy and manage applications without requiring Kubernetes administrator privileges.
+
+---
+
+# 🏗️ Architecture
 
 ```mermaid
-flowchart TD
-    A[Developer Login via LDAP] --> B[Keycloak Realm (OIDC Provider)]
-    B --> C[ArgoCD SSO (OIDC Integration)]
-    C --> D[ArgoCD RBAC Policy Engine]
-    D --> E[ArgoCD Projects]
-    E --> F[Team Namespaces in Kubernetes]
-    F --> G[Application Deployments (GitOps)]
-    E --> H[Grafana (Read-only via Keycloak Group)]
+flowchart LR
+
+Developer[Developer]
+
+LDAP[Enterprise LDAP]
+
+Keycloak[Keycloak Identity Provider]
+
+ArgoCD[ArgoCD GitOps Platform]
+
+RBAC[ArgoCD RBAC Engine]
+
+Projects[ArgoCD Projects]
+
+Namespaces[Kubernetes Namespaces]
+
+Apps[Application Deployments]
+
+Grafana[Grafana Dashboards]
 
 
+Developer --> Keycloak
+
+LDAP --> Keycloak
+
+Keycloak --> ArgoCD
+
+ArgoCD --> RBAC
+
+RBAC --> Projects
+
+Projects --> Namespaces
+
+Namespaces --> Apps
+
+Keycloak --> Grafana
+```
 
 ---
 
-## ⚙️ Key Components
+# 🔐 Access Control Model
 
-| Component              | Purpose                                   |
-| ---------------------- | ----------------------------------------- |
-| **ArgoCD**             | GitOps engine to manage deployments       |
-| **Keycloak**           | Centralized SSO and group-based RBAC      |
-| **Grafana**            | Observability and monitoring dashboards   |
-| **Velero**             | Backup and restore for cluster management |
-| **Rancher (Optional)** | UI management and namespace provisioning  |
+The platform uses identity groups to map users into controlled ArgoCD roles.
 
+Each engineering team receives:
+
+* A Keycloak group
+* An ArgoCD role
+* An ArgoCD project
+* Scoped application permissions
+
+Example:
+
+| Team            | Identity Group         | ArgoCD Project | Permissions                       |
+| --------------- | ---------------------- | -------------- | --------------------------------- |
+| Data            | `/Users/Data`          | data           | Manage Data applications          |
+| ETL             | `/Users/ETL`           | etl            | Manage ETL applications           |
+| DevOps          | `/Users/Devops`        | devops         | Manage DevOps applications        |
+| Collaboration   | `/Users/Collaboration` | collaboration  | Manage Collaboration applications |
+| Platform Admins | `/Admin`               | admin          | Full platform access              |
+
+---
+
+# 🧩 Components
+
+| Component          | Purpose                                |
+| ------------------ | -------------------------------------- |
+| ArgoCD             | GitOps continuous delivery platform    |
+| Keycloak           | Identity provider and group management |
+| OIDC               | Authentication integration             |
+| ArgoCD Projects    | Application isolation and governance   |
+| ArgoCD RBAC        | Authorization control                  |
+| Kubernetes         | Application execution platform         |
+| Grafana            | Read-only observability access         |
+| Rancher (Optional) | Cluster and namespace management       |
+
+---
+
+# 📂 Repository Structure
+
+```text
+argocd-self-service-platform/
+
+├── README.md
+│
+├── architecture/
+│   └── diagrams
+│
+├── manifests/
+│   │
+│   ├── argocd/
+│   │   ├── project.yaml
+│   │   └── values.yaml
+│   │
+│   └── keycloak/
+│       └── realm-export.json
+│
+├── docs/
+│   ├── access-model.md
+│   ├── onboarding.md
+│   └── design-decisions.md
+│
+└── examples/
+    └── sample-application/
+```
+
+---
+
+# ⚙️ Installation Overview
 
 ## Prerequisites
 
-This assumes you have **ArgoCD**, **Rancher**, and **Keycloak** installed.
-Both ArgoCD and Rancher must use the same Keycloak realm and group structure.
+The following components should already be available:
 
-### Install ArgoCD
+* Kubernetes cluster
+* ArgoCD installation
+* Keycloak instance
+* LDAP identity source (optional)
+* Ingress controller
+* Git repository containing applications
+
+---
+
+# Install ArgoCD
+
+Example installation:
+
 ```bash
 kubectl create namespace argocd
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+
+kubectl apply \
+-n argocd \
+-f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 ```
 
-## Install Rancher
-
-Follow the official guide:
-[Rancher Install Docs](https://rancher.com/docs/rancher/v2.6/en/installation/)
-
 ---
 
-## Install Keycloak
+# Configure Identity Provider
 
-Follow the official guide:
-[Keycloak Install Docs](https://www.keycloak.org/docs/latest/server_installation/)
+ArgoCD is configured with Keycloak through OIDC.
 
-
----
-
-## 📦 Example Configuration
-
-### 🧱 ArgoCD Projects and Roles
-
-In this setup, all projects and roles are defined within a **single YAML file** for simplicity and maintainability.
+Example:
 
 ```yaml
-# ---------------------------- Data Team Project ----------------------------
+oidc.config: |
+  name: Keycloak
+  issuer: https://keycloak.example.com/realms/platform
+  clientID: argocd
+  requestedScopes:
+    - openid
+    - profile
+    - email
+    - groups
+```
+
+Users authenticate through Keycloak and their group memberships determine their ArgoCD permissions.
+
+---
+
+# ArgoCD Project Model
+
+Each team receives an isolated ArgoCD project.
+
+Example:
+
+```yaml
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
+
 metadata:
   name: data
   namespace: argocd
+
 spec:
-  description: "Data team project"
+
+  description: Data team applications
+
   sourceRepos:
     - "*"
+
   destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
-  namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
-    - group: ""
-      kind: Namespace
-  roles:
-    - name: data
-      description: "Role for Data team apps"
-      policies:
-        - p, proj:data:data, applications, get, data/*, allow
-        - p, proj:data:data, applications, create, data/*, allow
-        - p, proj:data:data, applications, update, data/*, deny
-        - p, proj:data:data, applications, delete, data/*, allow
-        - p, proj:data:data, applications, sync, data/*, allow
-        - p, proj:data:data, applications, override, data/*, allow
----
-# ---------------------------- ETL Team Project ----------------------------
-apiVersion: argoproj.io/v1alpha1
-kind: AppProject
-metadata:
-  name: etl
-  namespace: argocd
-spec:
-  description: "ETL team project"
-  sourceRepos:
-    - "*"
-  destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
-  namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
-    - group: ""
-      kind: Namespace
-  roles:
-    - name: etl
-      description: "Role for ETL team apps"
-      policies:
-        - p, proj:etl:etl, applications, get, etl/*, allow
-        - p, proj:etl:etl, applications, create, etl/*, allow
-        - p, proj:etl:etl, applications, update, etl/*, deny
-        - p, proj:etl:etl, applications, delete, etl/*, allow
-        - p, proj:etl:etl, applications, sync, etl/*, allow
-        - p, proj:etl:etl, applications, override, etl/*, allow
----
-# ---------------------------- Collaboration Team Project ----------------------------
-apiVersion: argoproj.io/v1alpha1
-kind: AppProject
-metadata:
-  name: collaboration
-  namespace: argocd
-spec:
-  description: "Collaboration team project"
-  sourceRepos:
-    - "*"
-  destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
-  namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
-    - group: ""
-      kind: Namespace
-  roles:
-    - name: collaboration
-      description: "Role for Collaboration team apps"
-      policies:
-        - p, proj:collaboration:collaboration, applications, get, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, create, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, update, collaboration/*, deny
-        - p, proj:collaboration:collaboration, applications, delete, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, sync, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, override, collaboration/*, allow
----
-# ---------------------------- DevOps Team Project ----------------------------
-apiVersion: argoproj.io/v1alpha1
-kind: AppProject
-metadata:
-  name: devops
-  namespace: argocd
-spec:
-  description: "DevOps team project"
-  sourceRepos:
-    - "*"
-  destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
-  namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
-    - group: ""
-      kind: Namespace
-  roles:
-    - name: devops
-      description: "Role for DevOps team apps"
-      policies:
-        - p, proj:devops:devops, applications, get, devops/*, allow
-        - p, proj:devops:devops, applications, create, devops/*, allow
-        - p, proj:devops:devops, applications, update, devops/*, deny
-        - p, proj:devops:devops, applications, delete, devops/*, allow
-        - p, proj:devops:devops, applications, sync, devops/*, allow
-        - p, proj:devops:devops, applications, override, devops/*, allow
+
+    - namespace: data
+      server: https://kubernetes.example.com
 ```
 
-### 🧱 ArgoCD Helm Values (Configuration Snippet)
+---
 
-```yaml
-applicationSet:
-  replicas: 2
+# RBAC Model
 
-configs:
-  params:
-    server.insecure: true
+Example authorization flow:
 
-  repositories:
-    private-argo-git-repo:
-      name: medic-argo
-      password: <REDACTED_TOKEN>
-      type: git
-      url: https://gitlab.example.com/infrastructure/automation/argocd.git
-      username: <REDACTED_USER>
+```text
+User
 
-  cm:
-    oidc.config: |
-      name: Keycloak
-      issuer: https://keycloak.example.com/auth/realms/Platform
-      clientID: rancher-client
-      clientSecret: <REDACTED_SECRET>
-      requestedScopes:
-        - openid
-        - profile
-        - email
-        - groups
-      groupsClaim: groups
-      rootCA: |
-        -----BEGIN CERTIFICATE-----
-        [REDACTED CERTIFICATE DATA]
-        -----END CERTIFICATE-----
+↓
 
-  rbac:
-    policy.csv: |
-      # --- General Admin Role ---
-      p, role:admin, *, *, *, allow
+Keycloak Group
 
-      # --- Data Role ---
-      p, role:data, clusters, get, https://kubernetes.example.com:6443, allow
-      p, role:data, clusters, list, https://kubernetes.example.com:6443, allow
-      p, role:data, repositories, get, *, allow
-      p, role:data, repositories, list, *, allow
+↓
 
-      # --- ETL Role ---
-      p, role:etl, clusters, get, https://kubernetes.example.com:6443, allow
-      p, role:etl, clusters, list, https://kubernetes.example.com:6443, allow
-      p, role:etl, repositories, get, *, allow
-      p, role:etl, repositories, list, *, allow
+OIDC Groups Claim
 
-      # --- Collaboration Role ---
-      p, role:collaboration, clusters, get, https://kubernetes.example.com:6443, allow
-      p, role:collaboration, clusters, list, https://kubernetes.example.com:6443, allow
-      p, role:collaboration, repositories, get, *, allow
-      p, role:collaboration, repositories, list, *, allow
+↓
 
-      # --- DevOps Role ---
-      p, role:devops, clusters, get, https://kubernetes.example.com:6443, allow
-      p, role:devops, clusters, list, https://kubernetes.example.com:6443, allow
-      p, role:devops, repositories, get, *, allow
-      p, role:devops, repositories, list, *, allow
+ArgoCD Role
 
-      # --- Group to Role / Project Mapping ---
-      g, /Admin, role:admin
-      g, /Users/Data, role:data
-      g, /Users/ETL, role:etl
-      g, /Users/Devops, role:devops
-      g, /Users/Collaboration, role:collaboration
-      g, /Users/Data, proj:data:data
-      g, /Users/ETL, proj:etl:etl
-      g, /Users/Devops, proj:devops:devops
-      g, /Users/Collaboration, proj:collaboration:collaboration
+↓
 
-controller:
-  replicas: 1
+ArgoCD Project
 
-global:
-  domain: argocd.example.com
+↓
 
-redis-ha:
-  enabled: true
+Kubernetes Namespace
 
-repoServer:
-  replicas: 2
+↓
 
-server:
-  ingress:
-    enabled: true
-    ingressClassName: nginx
-  metrics:
-    enabled: true
-  replicas: 2
+Application Deployment
 ```
 
-### 🧱 Access Model Summary
+This ensures:
 
-| Keycloak Group         | ArgoCD Role     | Permissions                                                        |
-| ---------------------- | --------------- | ------------------------------------------------------------------ |
-| `/Admin`               | `admin`         | Full control of ArgoCD (all projects, configs, repos, RBAC, TLS)   |
-| `/Users/Data`          | `data`          | Manage apps in **Data** project — create/sync/delete apps          |
-| `/Users/ETL`           | `etl`           | Manage apps in **ETL** project — create/sync/delete apps           |
-| `/Users/Devops`        | `devops`        | Manage apps in **DevOps** project — create/sync/delete apps        |
-| `/Users/Collaboration` | `collaboration` | Manage apps in **Collaboration** project — create/sync/delete apps |
+* Developers manage their own applications
+* Teams cannot access unrelated workloads
+* Cluster administration remains controlled
 
-⚙️ Each team can deploy independently once its namespace is provisioned in Rancher or via automation.
+---
 
+# 🧠 Design Decisions
 
-## 🧠 Lessons Learned
+## Why ArgoCD?
 
-- Centralized access control through Keycloak simplifies user and group management.
+ArgoCD provides:
 
-- Defining projects and roles together provides clarity and scalability.
+* Declarative deployments
+* Git-based audit history
+* Kubernetes-native workflows
+* Automated synchronization
 
-- RBAC policies enforce least-privilege principles effectively.
+---
 
-- OIDC groupsClaim is essential for accurate Keycloak-to-ArgoCD mapping.
+## Why Keycloak?
 
+Keycloak was selected because:
 
+* It integrates with existing identity providers
+* Supports OIDC authentication
+* Provides group-based authorization
+* Separates identity management from Kubernetes
 
-## 🚀 Future Enhancements
+---
 
-- Automate namespace + project provisioning via ArgoCD ApplicationSets.
+## Why not provide Kubernetes access directly?
 
-- Integrate Backstage for a developer portal experience.
+Direct Kubernetes access exposes developers to:
 
-- Introduce Kyverno or OPA for policy enforcement.
+* Cluster-level resources
+* Security risks
+* Configuration drift
 
+Instead, developers interact with the application delivery layer.
 
-## 🧾 References
+---
+
+# 🚀 Evolution Towards a Full IDP
+
+This project represents an incremental approach toward a complete Internal Developer Platform.
+
+Possible evolution:
+
+```text
+Phase 1
+
+ArgoCD + RBAC Self-Service
+
+        ↓
+
+Phase 2
+
+Automated Namespace Provisioning
+
+        ↓
+
+Phase 3
+
+Application Templates
+
+        ↓
+
+Phase 4
+
+Developer Portal
+
+(Backstage / Custom Portal)
+```
+
+---
+
+# 🔒 Security Principles
+
+The platform follows:
+
+✅ Least privilege access
+✅ Separation of duties
+✅ Identity-based authorization
+✅ Git-based audit trails
+✅ Controlled deployment boundaries
+✅ No direct cluster administration for developers
+
+---
+
+# 🧪 Future Improvements
+
+Planned enhancements:
+
+* Automated namespace provisioning
+* ApplicationSet-based onboarding
+* Backstage developer portal integration
+* Kyverno policy enforcement
+* Automated application templates
+* Self-service environment creation
+
+---
+
+# 📚 Lessons Learned
+
+* Self-service does not require a complete IDP from day one.
+* GitOps provides a strong foundation for developer autonomy.
+* Identity integration is critical for scalable platform access.
+* RBAC design should reflect team ownership boundaries.
+* Platform engineering is about enabling teams while maintaining operational safety.
+
+---
+# 📚 References
 
 - [ArgoCD SSO with Keycloak](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/keycloak/)
 - [Keycloak Group Mapper Guide](https://www.keycloak.org/docs/latest/server_admin/#_ldap_mappers)
-- [Grafana Auth with Keycloak](https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-authentication/keycloak/)
+- [Grafana Authentication with Keycloak](https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-authentication/keycloak/)
 - [ArgoCD RBAC Documentation](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/)
+---
+
+# Author
+
+**Charlmex**
+
+Platform Engineer focused on:
+
+* Kubernetes platforms
+* GitOps
+* Cloud-native infrastructure
+* Secure automation
+* Healthcare technology platforms
+
+---
 
