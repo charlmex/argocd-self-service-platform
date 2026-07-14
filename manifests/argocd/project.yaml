@@ -1,0 +1,147 @@
+# ---------------------------- Data Team Project ----------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: data
+  namespace: argocd
+spec:
+  description: "Data team project"
+  sourceRepos:
+    - "*"
+  destinations:
+    - namespace: "*"
+      server: https://kubernetes.example.com:6443
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: Namespace
+  roles:
+    - name: data
+      description: "Role for Data team apps"
+      policies:
+        - p, proj:data:data, applications, get, data/*, allow
+        - p, proj:data:data, applications, create, data/*, allow
+        - p, proj:data:data, applications, update, data/*, deny
+        - p, proj:data:data, applications, delete, data/*, allow
+        - p, proj:data:data, applications, sync, data/*, allow
+        - p, proj:data:data, applications, override, data/*, allow
+---
+# ---------------------------- ETL Team Project ----------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: etl
+  namespace: argocd
+spec:
+  description: "ETL team project"
+  sourceRepos:
+    - "*"
+  destinations:
+    - namespace: "*"
+      server: https://kubernetes.example.com:6443
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: Namespace
+  roles:
+    - name: etl
+      description: "Role for ETL team apps"
+      policies:
+        - p, proj:etl:etl, applications, get, etl/*, allow
+        - p, proj:etl:etl, applications, create, etl/*, allow
+        - p, proj:etl:etl, applications, update, etl/*, deny
+        - p, proj:etl:etl, applications, delete, etl/*, allow
+        - p, proj:etl:etl, applications, sync, etl/*, allow
+        - p, proj:etl:etl, applications, override, etl/*, allow
+---
+# ---------------------------- Collaboration Team Project ----------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: collaboration
+  namespace: argocd
+spec:
+  description: "Collaboration team project"
+  sourceRepos:
+    - "*"
+  destinations:
+    - namespace: "*"
+      server: https://kubernetes.example.com:6443
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: Namespace
+  roles:
+    - name: collaboration
+      description: "Role for Collaboration team apps"
+      policies:
+        - p, proj:collaboration:collaboration, applications, get, collaboration/*, allow
+        - p, proj:collaboration:collaboration, applications, create, collaboration/*, allow
+        - p, proj:collaboration:collaboration, applications, update, collaboration/*, deny
+        - p, proj:collaboration:collaboration, applications, delete, collaboration/*, allow
+        - p, proj:collaboration:collaboration, applications, sync, collaboration/*, allow
+        - p, proj:collaboration:collaboration, applications, override, collaboration/*, allow
+---
+# ---------------------------- DevOps Team Project ----------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: devops
+  namespace: argocd
+spec:
+  description: "DevOps team project"
+  sourceRepos:
+    - "*"
+  destinations:
+    - namespace: "*"
+      server: https://kubernetes.example.com:6443
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: Namespace
+  roles:
+    - name: devops
+      description: "Role for DevOps team apps"
+      policies:
+        - p, proj:devops:devops, applications, get, devops/*, allow
+        - p, proj:devops:devops, applications, create, devops/*, allow
+        - p, proj:devops:devops, applications, update, devops/*, deny
+        - p, proj:devops:devops, applications, delete, devops/*, allow
+        - p, proj:devops:devops, applications, sync, devops/*, allow
+        - p, proj:devops:devops, applications, override, devops/*, allow
