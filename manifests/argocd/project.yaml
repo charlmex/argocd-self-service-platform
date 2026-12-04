@@ -1,147 +1,311 @@
 # ---------------------------- Data Team Project ----------------------------
+# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Keycloak group /Users/Data is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: data
   namespace: argocd
+  # Stop the project being deleted while Applications still reference it
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   description: "Data team project"
+
+  # Only the team's own application repo can be used as a source
   sourceRepos:
-    - "*"
+    - https://github.com/example-org/data-apps.git
+
+  # Only the team's own namespace on the in-cluster API server
   destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
+    - namespace: data
+      server: https://kubernetes.default.svc
+
+  # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
+  # ClusterRoleBindings, Namespaces). The platform team owns those.
+  clusterResourceWhitelist: []
+
+  # Explicit allow-list of namespaced kinds a team needs to run workloads.
+  # Role/RoleBinding, ResourceQuota, LimitRange and NetworkPolicy are left out
+  # on purpose: they are guardrails the platform team manages.
   namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
     - group: ""
-      kind: Namespace
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: apps
+      kind: Deployment
+    - group: apps
+      kind: StatefulSet
+    - group: batch
+      kind: Job
+    - group: batch
+      kind: CronJob
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: networking.k8s.io
+      kind: Ingress
+
+  # Flag anything in the namespace that is not managed from Git
+  orphanedResources:
+    warn: true
+
   roles:
-    - name: data
-      description: "Role for Data team apps"
+    - name: developer
+      description: "Data team developers"
+      groups:
+        - /Users/Data
       policies:
-        - p, proj:data:data, applications, get, data/*, allow
-        - p, proj:data:data, applications, create, data/*, allow
-        - p, proj:data:data, applications, update, data/*, deny
-        - p, proj:data:data, applications, delete, data/*, allow
-        - p, proj:data:data, applications, sync, data/*, allow
-        - p, proj:data:data, applications, override, data/*, allow
+        - p, proj:data:developer, applications, get, data/*, allow
+        - p, proj:data:developer, applications, create, data/*, allow
+        - p, proj:data:developer, applications, update, data/*, allow
+        - p, proj:data:developer, applications, delete, data/*, allow
+        - p, proj:data:developer, applications, sync, data/*, allow
+        - p, proj:data:developer, applications, rollback, data/*, allow
+        # Resource actions such as "restart" on a Deployment
+        - p, proj:data:developer, applications, action/*, data/*, allow
+        # Delete a stuck Pod so it gets recreated (nothing else at resource level)
+        - p, proj:data:developer, applications, delete/*/Pod/*/*, data/*, allow
+        - p, proj:data:developer, logs, get, data/*, allow
 ---
 # ---------------------------- ETL Team Project ----------------------------
+# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Keycloak group /Users/ETL is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: etl
   namespace: argocd
+  # Stop the project being deleted while Applications still reference it
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   description: "ETL team project"
+
+  # Only the team's own application repo can be used as a source
   sourceRepos:
-    - "*"
+    - https://github.com/example-org/etl-apps.git
+
+  # Only the team's own namespace on the in-cluster API server
   destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
+    - namespace: etl
+      server: https://kubernetes.default.svc
+
+  # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
+  # ClusterRoleBindings, Namespaces). The platform team owns those.
+  clusterResourceWhitelist: []
+
+  # Explicit allow-list of namespaced kinds a team needs to run workloads.
+  # Role/RoleBinding, ResourceQuota, LimitRange and NetworkPolicy are left out
+  # on purpose: they are guardrails the platform team manages.
   namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
     - group: ""
-      kind: Namespace
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: apps
+      kind: Deployment
+    - group: apps
+      kind: StatefulSet
+    - group: batch
+      kind: Job
+    - group: batch
+      kind: CronJob
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: networking.k8s.io
+      kind: Ingress
+
+  # Flag anything in the namespace that is not managed from Git
+  orphanedResources:
+    warn: true
+
   roles:
-    - name: etl
-      description: "Role for ETL team apps"
+    - name: developer
+      description: "ETL team developers"
+      groups:
+        - /Users/ETL
       policies:
-        - p, proj:etl:etl, applications, get, etl/*, allow
-        - p, proj:etl:etl, applications, create, etl/*, allow
-        - p, proj:etl:etl, applications, update, etl/*, deny
-        - p, proj:etl:etl, applications, delete, etl/*, allow
-        - p, proj:etl:etl, applications, sync, etl/*, allow
-        - p, proj:etl:etl, applications, override, etl/*, allow
+        - p, proj:etl:developer, applications, get, etl/*, allow
+        - p, proj:etl:developer, applications, create, etl/*, allow
+        - p, proj:etl:developer, applications, update, etl/*, allow
+        - p, proj:etl:developer, applications, delete, etl/*, allow
+        - p, proj:etl:developer, applications, sync, etl/*, allow
+        - p, proj:etl:developer, applications, rollback, etl/*, allow
+        # Resource actions such as "restart" on a Deployment
+        - p, proj:etl:developer, applications, action/*, etl/*, allow
+        # Delete a stuck Pod so it gets recreated (nothing else at resource level)
+        - p, proj:etl:developer, applications, delete/*/Pod/*/*, etl/*, allow
+        - p, proj:etl:developer, logs, get, etl/*, allow
 ---
 # ---------------------------- Collaboration Team Project ----------------------------
+# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Keycloak group /Users/Collaboration is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: collaboration
   namespace: argocd
+  # Stop the project being deleted while Applications still reference it
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   description: "Collaboration team project"
+
+  # Only the team's own application repo can be used as a source
   sourceRepos:
-    - "*"
+    - https://github.com/example-org/collaboration-apps.git
+
+  # Only the team's own namespace on the in-cluster API server
   destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
+    - namespace: collaboration
+      server: https://kubernetes.default.svc
+
+  # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
+  # ClusterRoleBindings, Namespaces). The platform team owns those.
+  clusterResourceWhitelist: []
+
+  # Explicit allow-list of namespaced kinds a team needs to run workloads.
+  # Role/RoleBinding, ResourceQuota, LimitRange and NetworkPolicy are left out
+  # on purpose: they are guardrails the platform team manages.
   namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
     - group: ""
-      kind: Namespace
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: apps
+      kind: Deployment
+    - group: apps
+      kind: StatefulSet
+    - group: batch
+      kind: Job
+    - group: batch
+      kind: CronJob
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: networking.k8s.io
+      kind: Ingress
+
+  # Flag anything in the namespace that is not managed from Git
+  orphanedResources:
+    warn: true
+
   roles:
-    - name: collaboration
-      description: "Role for Collaboration team apps"
+    - name: developer
+      description: "Collaboration team developers"
+      groups:
+        - /Users/Collaboration
       policies:
-        - p, proj:collaboration:collaboration, applications, get, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, create, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, update, collaboration/*, deny
-        - p, proj:collaboration:collaboration, applications, delete, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, sync, collaboration/*, allow
-        - p, proj:collaboration:collaboration, applications, override, collaboration/*, allow
+        - p, proj:collaboration:developer, applications, get, collaboration/*, allow
+        - p, proj:collaboration:developer, applications, create, collaboration/*, allow
+        - p, proj:collaboration:developer, applications, update, collaboration/*, allow
+        - p, proj:collaboration:developer, applications, delete, collaboration/*, allow
+        - p, proj:collaboration:developer, applications, sync, collaboration/*, allow
+        - p, proj:collaboration:developer, applications, rollback, collaboration/*, allow
+        # Resource actions such as "restart" on a Deployment
+        - p, proj:collaboration:developer, applications, action/*, collaboration/*, allow
+        # Delete a stuck Pod so it gets recreated (nothing else at resource level)
+        - p, proj:collaboration:developer, applications, delete/*/Pod/*/*, collaboration/*, allow
+        - p, proj:collaboration:developer, logs, get, collaboration/*, allow
 ---
 # ---------------------------- DevOps Team Project ----------------------------
+# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Keycloak group /Users/Devops is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: devops
   namespace: argocd
+  # Stop the project being deleted while Applications still reference it
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   description: "DevOps team project"
+
+  # Only the team's own application repo can be used as a source
   sourceRepos:
-    - "*"
+    - https://github.com/example-org/devops-apps.git
+
+  # Only the team's own namespace on the in-cluster API server
   destinations:
-    - namespace: "*"
-      server: https://kubernetes.example.com:6443
-  clusterResourceWhitelist:
-    - group: apiextensions.k8s.io
-      kind: CustomResourceDefinition
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRoleBinding
+    - namespace: devops
+      server: https://kubernetes.default.svc
+
+  # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
+  # ClusterRoleBindings, Namespaces). The platform team owns those.
+  clusterResourceWhitelist: []
+
+  # Explicit allow-list of namespaced kinds a team needs to run workloads.
+  # Role/RoleBinding, ResourceQuota, LimitRange and NetworkPolicy are left out
+  # on purpose: they are guardrails the platform team manages.
   namespaceResourceWhitelist:
-    - group: "*"
-      kind: "*"
-  namespaceResourceBlacklist:
     - group: ""
-      kind: Namespace
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: apps
+      kind: Deployment
+    - group: apps
+      kind: StatefulSet
+    - group: batch
+      kind: Job
+    - group: batch
+      kind: CronJob
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: networking.k8s.io
+      kind: Ingress
+
+  # Flag anything in the namespace that is not managed from Git
+  orphanedResources:
+    warn: true
+
   roles:
-    - name: devops
-      description: "Role for DevOps team apps"
+    - name: developer
+      description: "DevOps team developers"
+      groups:
+        - /Users/Devops
       policies:
-        - p, proj:devops:devops, applications, get, devops/*, allow
-        - p, proj:devops:devops, applications, create, devops/*, allow
-        - p, proj:devops:devops, applications, update, devops/*, deny
-        - p, proj:devops:devops, applications, delete, devops/*, allow
-        - p, proj:devops:devops, applications, sync, devops/*, allow
-        - p, proj:devops:devops, applications, override, devops/*, allow
+        - p, proj:devops:developer, applications, get, devops/*, allow
+        - p, proj:devops:developer, applications, create, devops/*, allow
+        - p, proj:devops:developer, applications, update, devops/*, allow
+        - p, proj:devops:developer, applications, delete, devops/*, allow
+        - p, proj:devops:developer, applications, sync, devops/*, allow
+        - p, proj:devops:developer, applications, rollback, devops/*, allow
+        # Resource actions such as "restart" on a Deployment
+        - p, proj:devops:developer, applications, action/*, devops/*, allow
+        # Delete a stuck Pod so it gets recreated (nothing else at resource level)
+        - p, proj:devops:developer, applications, delete/*/Pod/*/*, devops/*, allow
+        - p, proj:devops:developer, logs, get, devops/*, allow

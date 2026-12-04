@@ -69,7 +69,7 @@ Example:
 | ETL             | `/Users/ETL`           | etl            | ETL applications           |
 | DevOps          | `/Users/Devops`        | devops         | DevOps applications        |
 | Collaboration   | `/Users/Collaboration` | collaboration  | Collaboration applications |
-| Platform Admins | `/Admin`               | admin          | Full platform access       |
+| Platform Admins | `/Admin`               | all (role:admin) | Full platform access     |
 
 ---
 
@@ -79,18 +79,23 @@ Example:
 
 Users receive only the permissions required for their responsibilities.
 
-Developers can:
+Developers can, within their own project:
 
-* Create applications
-* Synchronize deployments
-* Update application configuration
-* Delete applications within their assigned project
+* Create, update and delete applications
+* Sync and roll back deployments
+* Run resource actions such as restarting a Deployment
+* Delete Pods and read Pod logs
 
 Developers cannot:
 
-* Modify cluster configuration
+* Use any Git repository other than their team's
+* Deploy to any namespace other than their team's
+* Create cluster-scoped resources (ClusterRoles, ClusterRoleBindings, CRDs, Namespaces)
+* Create Roles, RoleBindings, ResourceQuotas, LimitRanges or NetworkPolicies
 * Access unrelated team applications
 * Manage platform components
+
+Users who log in without a recognised group get no access at all (`policy.default` is empty).
 
 ---
 
@@ -107,9 +112,16 @@ Example:
 
 ```yaml
 spec:
+  sourceRepos:
+    - https://github.com/example-org/data-apps.git
   destinations:
     - namespace: data
-      server: https://kubernetes.example.com
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist: []
+  roles:
+    - name: developer
+      groups:
+        - /Users/Data
 ```
 
 This ensures applications remain within approved boundaries.
