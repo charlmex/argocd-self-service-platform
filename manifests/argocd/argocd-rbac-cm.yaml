@@ -1,0 +1,23 @@
+# Global ArgoCD RBAC.
+#
+# Team permissions live in each AppProject's "developer" role
+# (manifests/argocd/project.yaml), which maps the team's Keycloak group.
+# This file only covers what is global: deny by default, and platform admins.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: argocd-rbac-cm
+    app.kubernetes.io/part-of: argocd
+data:
+  # Authenticated users with no matching group get nothing, not read-only.
+  policy.default: ""
+
+  # Match RBAC subjects against the "groups" claim from Keycloak.
+  scopes: "[groups]"
+
+  policy.csv: |
+    # Platform administrators
+    g, /Admin, role:admin

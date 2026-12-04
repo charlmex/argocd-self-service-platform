@@ -1,0 +1,29 @@
+# ArgoCD server settings: Keycloak as the OIDC provider.
+#
+# The client secret is NOT stored here. It is read from the argocd-secret
+# Secret under the key "oidc.keycloak.clientSecret" (see docs/deployment-guide.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: argocd-cm
+    app.kubernetes.io/part-of: argocd
+data:
+  # Public URL of the ArgoCD UI. Must match the redirect URI in Keycloak.
+  url: https://argocd.example.com
+
+  oidc.config: |
+    name: Keycloak
+    issuer: https://keycloak.example.com/realms/argocd
+    clientID: argocd
+    clientSecret: $oidc.keycloak.clientSecret
+    # The "groups" claim (full path, e.g. /Users/Data) is added by a group
+    # membership mapper on the argocd client in the realm export, so no extra
+    # scope has to be requested for it.
+    requestedScopes: ["openid", "profile", "email"]
+
+  # Keep the local admin account only until SSO is verified, then set to
+  # "false" so /Admin group membership in Keycloak is the only way in.
+  admin.enabled: "true"

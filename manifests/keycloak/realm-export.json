@@ -1,0 +1,90 @@
+{
+  "realm": "argocd",
+  "displayName": "Argo CD",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "groups": [
+    {
+      "name": "Admin",
+      "path": "/Admin",
+      "subGroups": []
+    },
+    {
+      "name": "Users",
+      "path": "/Users",
+      "subGroups": [
+        {
+          "name": "Data",
+          "path": "/Users/Data",
+          "subGroups": []
+        },
+        {
+          "name": "ETL",
+          "path": "/Users/ETL",
+          "subGroups": []
+        },
+        {
+          "name": "Devops",
+          "path": "/Users/Devops",
+          "subGroups": []
+        },
+        {
+          "name": "Collaboration",
+          "path": "/Users/Collaboration",
+          "subGroups": []
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "argocd",
+      "name": "Argo CD",
+      "description": "Argo CD UI login (OIDC, confidential client)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "https://argocd.example.com",
+      "adminUrl": "https://argocd.example.com",
+      "baseUrl": "/applications",
+      "redirectUris": [
+        "https://argocd.example.com/auth/callback"
+      ],
+      "webOrigins": [
+        "https://argocd.example.com"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://argocd.example.com/applications"
+      },
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

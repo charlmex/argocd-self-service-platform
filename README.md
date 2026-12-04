@@ -196,83 +196,59 @@ cd argocd-self-service-platform
 
 # 2. Configure Keycloak
 
-The repository contains a Keycloak realm export:
+Import the realm export into Keycloak:
 
 ```
 manifests/keycloak/realm-export.json
 ```
 
-The realm configuration contains:
+It creates an `argocd` realm with:
 
-* Groups
-* Roles
-* OIDC client configuration
-* User mappings
+* The team groups (`/Admin`, `/Users/Data`, `/Users/ETL`, `/Users/Devops`, `/Users/Collaboration`)
+* A confidential OIDC client called `argocd`
+* A group membership mapper that puts the full group path into a `groups` claim
 
-Import the realm configuration into Keycloak.
-
-Example:
-
-```bash
-kubectl create namespace keycloak
-
-kubectl create configmap argocd-realm \
---from-file=manifests/keycloak/realm-export.json \
--n keycloak
-```
-
-Create users and assign them to groups:
-
-```
-/Users/Data
-/Users/ETL
-/Users/Devops
-/Users/Collaboration
-```
+Then create users and add them to their team group. Import options (admin console or `--import-realm`) are in [docs/deployment-guide.md](docs/deployment-guide.md).
 
 ---
 
-# 3. Configure ArgoCD OIDC Authentication
+# 3. Configure ArgoCD OIDC Authentication and RBAC
 
-The ArgoCD configuration is located at:
-
-```
-manifests/argocd/values.yaml
-```
-
-This contains:
-
-* OIDC provider configuration
-* Keycloak integration
-* Group claims
-* RBAC mappings
-
-Apply the configuration:
+Store the Keycloak client secret in `argocd-secret` so it never lives in Git:
 
 ```bash
-kubectl apply -f manifests/argocd/values.yaml
+kubectl -n argocd patch secret argocd-secret \
+  --patch='{"stringData": {"oidc.keycloak.clientSecret": "<CLIENT_SECRET>"}}'
 ```
+
+Apply the ArgoCD configuration:
+
+```bash
+kubectl apply -f manifests/argocd/argocd-cm.yaml
+kubectl apply -f manifests/argocd/argocd-rbac-cm.yaml
+```
+
+* `argocd-cm.yaml` sets Keycloak as the OIDC provider.
+* `argocd-rbac-cm.yaml` denies by default and maps `/Admin` to `role:admin`. Team access is granted inside each AppProject.
 
 ---
 
-# 4. Create ArgoCD Projects
+# 4. Create Team Namespaces and ArgoCD Projects
 
-Apply the team project definitions:
+Teams cannot create namespaces themselves, so the platform team creates them first:
 
 ```bash
+kubectl apply -f manifests/namespaces/team-namespaces.yaml
 kubectl apply -f manifests/argocd/project.yaml
 ```
 
-This creates:
+This creates the `data`, `etl`, `devops` and `collaboration` projects. Each one:
 
-```
-data
-etl
-devops
-collaboration
-```
-
-Each project represents a team ownership boundary.
+* Accepts a single source repo (`https://github.com/example-org/<team>-apps.git`)
+* Deploys to a single namespace (`<team>`)
+* Allows no cluster-scoped resources, so a team cannot create ClusterRoles, ClusterRoleBindings, CRDs or Namespaces
+* Allows only an explicit list of namespaced workload kinds
+* Maps the team's Keycloak group to a `developer` role that can create, update, sync, roll back and delete the team's applications
 
 ---
 
@@ -302,11 +278,15 @@ argocd-self-service-platform/
 │
 ├── manifests/
 │   ├── argocd/
-│   │   ├── project.yaml
-│   │   └── values.yaml
+│   │   ├── argocd-cm.yaml
+│   │   ├── argocd-rbac-cm.yaml
+│   │   └── project.yaml
 │   │
-│   └── keycloak/
-│       └── realm-export.json
+│   ├── keycloak/
+│   │   └── realm-export.json
+│   │
+│   └── namespaces/
+│       └── team-namespaces.yaml
 │
 └── docs/
     ├── deployment-guide.md
@@ -383,6 +363,7 @@ This reduces operational risk while maintaining developer autonomy.
 
 Detailed documentation:
 
+* `docs/deployment-guide.md`
 * `docs/design-decisions.md`
 * `docs/access-model.md`
 * `docs/onboarding.md`
