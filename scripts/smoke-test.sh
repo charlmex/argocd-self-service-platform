@@ -66,16 +66,16 @@ app() {
       destination: {server: "https://kubernetes.default.svc", namespace: $ns}
     }}'
 }
-# wait_op NAME USER: wait for the app's sync operation to finish; prints its phase
+# wait_op NAME USER: wait for the app's sync operation to finish. Sets $phase,
+# and leaves the app in $body.
 wait_op() {
-  local phase=""
+  phase=""
   for _ in $(seq 1 60); do
     as "$2" GET "/api/v1/applications/$1"
     phase=$(jq -r '.status.operationState.phase // ""' <<<"$body")
     [[ $phase =~ ^(Succeeded|Failed|Error)$ ]] && break
     sleep 5
   done
-  echo "$phase"
 }
 
 echo "==> Keycloak"
@@ -126,7 +126,7 @@ as data-dev POST /api/v1/applications "$(app data-team-app data data "$REPO_URL"
 ok "data-dev created data-team-app in project data"
 as data-dev POST /api/v1/applications/data-team-app/sync '{}'
 [[ $status == 200 ]] || die "data-dev could not sync data-team-app: HTTP $status $body"
-phase=$(wait_op data-team-app data-dev)
+wait_op data-team-app data-dev
 [[ $phase == Succeeded ]] || die "data-team-app sync $phase: $(jq -c .status.operationState <<<"$body")"
 kubectl -n data rollout status deploy/team-app --timeout=3m
 ok "data-team-app synced and team-app is running in namespace data"
@@ -182,7 +182,7 @@ refused() {
   as data-dev POST "/api/v1/applications/$1/sync" '{}'
   local msg=$body
   if [[ $status == 200 ]]; then
-    phase=$(wait_op "$1" data-dev)
+    wait_op "$1" data-dev
     msg=$(jq -c '{phase: .status.operationState.phase, message: .status.operationState.message,
       results: [.status.operationState.syncResult.resources[]? | .message],
       conditions: [.status.conditions[]? | .message]}' <<<"$body")
