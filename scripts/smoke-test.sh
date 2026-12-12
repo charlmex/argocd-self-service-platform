@@ -115,7 +115,6 @@ can data-dev get applications etl/x no
 can data-dev create projects x no
 can data-dev create clusters x no
 can data-dev create repositories x no
-can data-dev exec create data/x no
 can etl-dev sync applications etl/x yes
 can etl-dev get applications data/x no
 can no-group get applications data/x no
