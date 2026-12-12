@@ -2,3 +2,6 @@
 *.log
 *.tmp
 *.bak
+
+# scripts/kind-up.sh state (generated realm, never committed)
+.ci/

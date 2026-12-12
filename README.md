@@ -1,5 +1,7 @@
 # 🚀 ArgoCD Self-Service for Multi-Team Kubernetes Environments
 
+[![validate](https://github.com/charlmex/argocd-self-service-platform/actions/workflows/validate.yaml/badge.svg)](https://github.com/charlmex/argocd-self-service-platform/actions/workflows/validate.yaml)
+
 **Let development teams deploy their own apps through ArgoCD, logged in with Keycloak, without giving anyone ArgoCD admin.** Each team's Keycloak group maps to one ArgoCD project that can only read the team's repo and deploy into the team's namespace.
 
 A reference implementation demonstrating how **ArgoCD**, **Keycloak**, and **Kubernetes** can be combined to provide secure self-service application deployments for multiple development teams using GitOps.
@@ -11,6 +13,7 @@ A reference implementation demonstrating how **ArgoCD**, **Keycloak**, and **Kub
 | **What it shows** | SSO (Keycloak OIDC) for ArgoCD, deny-by-default RBAC, and one locked-down AppProject per team: one source repo, one namespace, no cluster-scoped resources, an allow-list of workload kinds |
 | **What's in the repo** | ArgoCD config (`argocd-cm`, `argocd-rbac-cm`, four AppProjects), a Keycloak realm export with the team groups and OIDC client, team namespaces, and docs for onboarding a new team |
 | **The reasoning** | [Self-service deployments with ArgoCD](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/self-service-deployments-with-argocd.md), [ADR-0002 Keycloak realm design](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/decisions/0002-keycloak-realm-design.md) and [ADR-0003 Tenant isolation with AppProjects](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/decisions/0003-tenant-isolation-with-argocd-appprojects.md) in the platform engineering handbook |
+| **Tested in CI** | Every push logs in to a real ArgoCD through a real Keycloak on kind, as each team, and checks what they can and cannot do ([how](#-continuous-integration)) |
 | **See it in a full platform** | [k8s-platform-bootstrap](https://github.com/charlmex/k8s-platform-bootstrap) applies the same model to a running tenant, with SSO checked in CI |
 
 ### Quickstart
@@ -289,6 +292,33 @@ Expected behaviour:
 
 Developers can deploy and manage applications without having administrator privileges.
 
+CI checks this table on every push; see [Continuous Integration](#-continuous-integration). To run the same checks on your laptop:
+
+```bash
+scripts/kind-up.sh      # kind cluster with Keycloak, ArgoCD and this repo's config
+scripts/smoke-test.sh   # log in as each test user and check their access
+```
+
+---
+
+# ✅ Continuous Integration
+
+[`.github/workflows/validate.yaml`](.github/workflows/validate.yaml) runs two jobs on every push.
+
+**Static checks** ([`scripts/validate.sh`](scripts/validate.sh)), no cluster needed:
+
+* **kubeconform** validates every manifest against the Kubernetes schemas, and the AppProjects against the ArgoCD CRD schema
+* **[`check-access-model.py`](scripts/check-access-model.py)** reads the ArgoCD config, AppProjects, namespaces and Keycloak realm together and fails if they drift apart. For example: a project with more than one repo or namespace, a wildcard, any cluster-scoped kind, a platform guardrail (Role, NetworkPolicy, ResourceQuota...) in a team's allow-list, a group that doesn't exist in Keycloak, a policy that reaches into another project, an RBAC default other than "nothing", or an OIDC client that is public or allows the password grant
+* **`argocd admin settings rbac`** parses the global policy and checks that `/Admin` gets admin and team groups get nothing from it (their access comes only from their own project)
+
+**End-to-end test** ([`scripts/kind-up.sh`](scripts/kind-up.sh), [`scripts/smoke-test.sh`](scripts/smoke-test.sh)) on a kind cluster:
+
+1. Installs Keycloak with `realm-export.json` and ArgoCD with `argocd-cm`, `argocd-rbac-cm`, the namespaces and the AppProjects from this repo. Only the hostnames are changed, plus four test users and a password grant on a copy of the realm so the test can get tokens without a browser
+2. Gets an ID token from Keycloak for `platform-admin` (/Admin), `data-dev` (/Users/Data), `etl-dev` (/Users/ETL) and `no-group`, and calls the ArgoCD API with it
+3. Checks what each user can do: the data team can create, sync and roll back its own apps and nothing else; it cannot see, sync or delete the ETL team's app; `no-group` sees nothing; the admin sees everything
+4. Deploys [`ci/fixtures/team-app`](ci/fixtures/team-app) as the data team and waits for it to run
+5. Checks the project boundaries: the data project cannot target the `etl` namespace or use the ETL repo, and ArgoCD refuses to sync a ClusterRole or a NetworkPolicy from the data team's repo
+
 ---
 
 # 📂 Repository Structure
@@ -297,6 +327,7 @@ Developers can deploy and manage applications without having administrator privi
 argocd-self-service-platform/
 
 ├── README.md
+├── .github/workflows/validate.yaml   # CI: static checks + kind end-to-end test
 │
 ├── manifests/
 │   ├── argocd/
@@ -309,6 +340,17 @@ argocd-self-service-platform/
 │   │
 │   └── namespaces/
 │       └── team-namespaces.yaml
+│
+├── scripts/
+│   ├── validate.sh               # static checks
+│   ├── check-access-model.py     # cross-file access model rules
+│   ├── kind-up.sh                # kind + Keycloak + ArgoCD with this config
+│   └── smoke-test.sh             # log in as each team and check access
+│
+├── ci/
+│   ├── kind-config.yaml
+│   ├── keycloak.yaml             # dev-mode Keycloak for the test only
+│   └── fixtures/                 # a team app, and two things a team must not deploy
 │
 └── docs/
     ├── deployment-guide.md

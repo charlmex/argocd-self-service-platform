@@ -1,0 +1,58 @@
+# What a team would keep in its own app repo: a small workload made only of
+# kinds its AppProject allows. The e2e test deploys it as the data team.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: team-app-config
+data:
+  GREETING: hello from the data team
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: team-app
+  labels:
+    app.kubernetes.io/name: team-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: team-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: team-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65535
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: registry.k8s.io/pause:3.10
+          envFrom:
+            - configMapRef:
+                name: team-app-config
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: team-app
+spec:
+  selector:
+    app.kubernetes.io/name: team-app
+  ports:
+    - port: 80
+      targetPort: 8080

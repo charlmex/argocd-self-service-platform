@@ -1,0 +1,13 @@
+# A namespaced kind the platform team owns. It is left out of every team's
+# namespaceResourceWhitelist, so ArgoCD must refuse to sync this.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ci-allow-everything
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - {}
+  egress:
+    - {}

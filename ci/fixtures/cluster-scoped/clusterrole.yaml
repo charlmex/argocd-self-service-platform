@@ -1,0 +1,10 @@
+# A cluster-scoped resource in a team's repo. The team's AppProject allows no
+# cluster-scoped kinds, so ArgoCD must refuse to sync this.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ci-team-escalation
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]
