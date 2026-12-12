@@ -317,7 +317,7 @@ scripts/smoke-test.sh   # log in as each test user and check their access
 2. Gets an ID token from Keycloak for `platform-admin` (/Admin), `data-dev` (/Users/Data), `etl-dev` (/Users/ETL) and `no-group`, and calls the ArgoCD API with it
 3. Checks what each user can do: the data team can create, sync and roll back its own apps and nothing else; it cannot see, sync or delete the ETL team's app; `no-group` sees nothing; the admin sees everything
 4. Deploys [`ci/fixtures/team-app`](ci/fixtures/team-app) as the data team and waits for it to run
-5. Checks the project boundaries: the data project cannot target the `etl` namespace or use the ETL repo, and ArgoCD refuses to sync a ClusterRole or a NetworkPolicy from the data team's repo
+5. Checks the project boundaries: the data project cannot target the `etl` namespace or use any repo but its own, and ArgoCD refuses to sync a ClusterRole or a NetworkPolicy from the data team's repo
 
 ---
 

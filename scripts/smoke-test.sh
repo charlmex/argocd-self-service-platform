@@ -164,11 +164,13 @@ as data-dev POST /api/v1/applications "$(app data-into-etl data etl "$REPO_URL" 
 [[ $status != 200 ]] && grep -qiE 'not permitted|do not match' <<<"$body" ||
   die "data project deployed into namespace etl: HTTP $status $body"
 ok "data project cannot target namespace etl: $(jq -r .message <<<"$body")"
+# ArgoCD checks a repo is reachable before it checks the project allows it,
+# so use a public repo that is not the data team's.
 as data-dev POST /api/v1/applications \
-  "$(app data-other-repo data data https://github.com/example-org/etl-apps.git .)"
+  "$(app data-other-repo data data https://github.com/argoproj/argocd-example-apps.git guestbook)"
 [[ $status != 200 ]] && grep -qi 'not permitted' <<<"$body" ||
-  die "data project used another team's repo: HTTP $status $body"
-ok "data project cannot use the etl repo: $(jq -r .message <<<"$body")"
+  die "data project used a repo outside its sourceRepos: HTTP $status $body"
+ok "data project cannot use any other repo: $(jq -r .message <<<"$body")"
 as data-dev POST /api/v1/applications "$(app data-escalate etl etl "$REPO_URL" ci/fixtures/team-app)"
 [[ $status == 403 ]] || die "data-dev created an app in project etl: HTTP $status $body"
 ok "data-dev cannot create apps in project etl (HTTP 403)"
