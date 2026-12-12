@@ -1,8 +1,30 @@
 # 🚀 ArgoCD Self-Service for Multi-Team Kubernetes Environments
 
+**Let development teams deploy their own apps through ArgoCD, logged in with Keycloak, without giving anyone ArgoCD admin.** Each team's Keycloak group maps to one ArgoCD project that can only read the team's repo and deploy into the team's namespace.
+
 A reference implementation demonstrating how **ArgoCD**, **Keycloak**, and **Kubernetes** can be combined to provide secure self-service application deployments for multiple development teams using GitOps.
 
-The objective is to enable development teams to deploy and manage their own applications without granting unrestricted ArgoCD administrator access, while maintaining centralized authentication, authorization, and governance.
+## At a glance
+
+| | |
+|---|---|
+| **What it shows** | SSO (Keycloak OIDC) for ArgoCD, deny-by-default RBAC, and one locked-down AppProject per team: one source repo, one namespace, no cluster-scoped resources, an allow-list of workload kinds |
+| **What's in the repo** | ArgoCD config (`argocd-cm`, `argocd-rbac-cm`, four AppProjects), a Keycloak realm export with the team groups and OIDC client, team namespaces, and docs for onboarding a new team |
+| **The reasoning** | [Self-service deployments with ArgoCD](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/self-service-deployments-with-argocd.md), [ADR-0002 Keycloak realm design](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/decisions/0002-keycloak-realm-design.md) and [ADR-0003 Tenant isolation with AppProjects](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/decisions/0003-tenant-isolation-with-argocd-appprojects.md) in the platform engineering handbook |
+| **See it in a full platform** | [k8s-platform-bootstrap](https://github.com/charlmex/k8s-platform-bootstrap) applies the same model to a running tenant, with SSO checked in CI |
+
+### Quickstart
+
+On a cluster that already runs ArgoCD and Keycloak (full steps in the [Deployment Guide](#-deployment-guide) below):
+
+```bash
+# 1. Import manifests/keycloak/realm-export.json into Keycloak
+# 2. Set your Keycloak URL in manifests/argocd/argocd-cm.yaml, then:
+kubectl -n argocd patch secret argocd-secret \
+  --patch='{"stringData": {"oidc.keycloak.clientSecret": "<CLIENT_SECRET>"}}'
+kubectl apply -f manifests/argocd/argocd-cm.yaml -f manifests/argocd/argocd-rbac-cm.yaml
+kubectl apply -f manifests/namespaces/team-namespaces.yaml -f manifests/argocd/project.yaml
+```
 
 ---
 
@@ -61,7 +83,7 @@ flowchart LR
     end
 
     subgraph Identity["Identity Layer"]
-        LDAP["Enterprise Identity / LDAP"]
+        LDAP["Enterprise Identity / LDAP<br/>(optional federation)"]
         KC["Keycloak"]
     end
 
@@ -83,7 +105,7 @@ flowchart LR
     DEVOPS --> KC
     COLLAB --> KC
 
-    LDAP --> KC
+    LDAP -.-> KC
 
     KC -->|OIDC Authentication| ARGO
 
