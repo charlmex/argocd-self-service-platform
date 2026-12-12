@@ -56,9 +56,9 @@ can() {
   [[ $got == "$5" ]] || die "$1 can $2 $3 $4: got $got, want $5"
   ok "$1 can $2 $3 $4: $5"
 }
-# app NAME PROJECT NAMESPACE REPO PATH: an Application body
+# app NAME PROJECT NAMESPACE REPO PATH [REVISION]: an Application body
 app() {
-  jq -n --arg name "$1" --arg project "$2" --arg ns "$3" --arg repo "$4" --arg path "$5" --arg rev "$REVISION" '{
+  jq -n --arg name "$1" --arg project "$2" --arg ns "$3" --arg repo "$4" --arg path "$5" --arg rev "${6:-$REVISION}" '{
     metadata: {name: $name, namespace: "argocd"},
     spec: {
       project: $project,
@@ -164,10 +164,10 @@ as data-dev POST /api/v1/applications "$(app data-into-etl data etl "$REPO_URL" 
 [[ $status != 200 ]] && grep -qiE 'not permitted|do not match' <<<"$body" ||
   die "data project deployed into namespace etl: HTTP $status $body"
 ok "data project cannot target namespace etl: $(jq -r .message <<<"$body")"
-# ArgoCD checks a repo is reachable before it checks the project allows it,
-# so use a public repo that is not the data team's.
+# ArgoCD renders the source before it checks the project allows the repo, so
+# this has to be a public repo that renders: any repo but the data team's will do.
 as data-dev POST /api/v1/applications \
-  "$(app data-other-repo data data https://github.com/argoproj/argocd-example-apps.git guestbook)"
+  "$(app data-other-repo data data https://github.com/argoproj/argocd-example-apps.git guestbook HEAD)"
 [[ $status != 200 ]] && grep -qi 'not permitted' <<<"$body" ||
   die "data project used a repo outside its sourceRepos: HTTP $status $body"
 ok "data project cannot use any other repo: $(jq -r .message <<<"$body")"
