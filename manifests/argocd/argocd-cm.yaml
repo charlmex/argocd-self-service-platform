@@ -16,7 +16,7 @@ data:
 
   oidc.config: |
     name: Keycloak
-    issuer: https://keycloak.example.com/realms/argocd
+    issuer: https://keycloak.example.com/realms/platform
     clientID: argocd
     clientSecret: $oidc.keycloak.clientSecret
     # The "groups" claim (full path, e.g. /Users/Data) is added by a group

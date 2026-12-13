@@ -10,10 +10,17 @@
 #   etl-dev         (/Users/ETL)    only the etl project
 #   no-group        (no group)      nothing
 #
-# Then the data team deploys ci/fixtures/team-app through ArgoCD, and tries to
-# deploy a ClusterRole and a NetworkPolicy, which its AppProject must refuse.
+# Then the namespace-first flow: the data team's first deploy fails because
+# its namespace does not exist and ArgoCD may not create it, the team creates
+# it in its Rancher project, and the deploy goes through. The admission policy
+# refuses namespaces outside the rules. Last, the data team tries to deploy a
+# ClusterRole and a NetworkPolicy, which its AppProject must refuse.
 #
 #   REVISION=<sha> scripts/smoke-test.sh   # the commit to deploy (default HEAD)
+#   RANCHER_URL=https://localhost:9443 scripts/smoke-test.sh
+#       # the team creates its namespace by logging in to Rancher (kind-up.sh
+#       # with WITH_RANCHER=1). Without it, the test creates the namespace with
+#       # kubectl exactly as Rancher would, project annotation included.
 #
 # Needs: kubectl, curl, jq
 set -euo pipefail
@@ -21,7 +28,7 @@ cd "$(dirname "$0")/.."
 
 REPO_URL=${REPO_URL:-https://github.com/charlmex/argocd-self-service-platform.git}
 REVISION=${REVISION:-$(git rev-parse HEAD)}
-KEYCLOAK=http://keycloak.keycloak.svc.cluster.local:8080/realms/argocd
+KEYCLOAK=http://keycloak.keycloak.svc.cluster.local:8080/realms/platform
 ARGOCD=https://localhost:8443
 
 creds=$(kubectl -n keycloak get secret ci-users -o json | jq '.data | map_values(@base64d)')
@@ -69,15 +76,24 @@ app() {
     }}'
 }
 # wait_op NAME USER: wait for the app's sync operation to finish. Sets $phase,
-# and leaves the app in $body.
+# and leaves the app in $body. The requested .operation goes away once the
+# controller has run it, so an earlier operation's phase is never read.
 wait_op() {
   phase=""
   for _ in $(seq 1 60); do
     as "$2" GET "/api/v1/applications/$1"
-    phase=$(jq -r '.status.operationState.phase // ""' <<<"$body")
+    phase=$(jq -r 'if .operation then "" else .status.operationState.phase // "" end' <<<"$body")
     [[ $phase =~ ^(Succeeded|Failed|Error)$ ]] && break
     sleep 5
   done
+}
+# sync NAME USER: start a sync as USER and wait for it. Sets $phase and $msg.
+sync() {
+  as "$2" POST "/api/v1/applications/$1/sync" '{}'
+  [[ $status == 200 ]] || die "$2 could not sync $1: HTTP $status $body"
+  wait_op "$1" "$2"
+  msg=$(jq -c '{message: .status.operationState.message,
+    results: [.status.operationState.syncResult.resources[]? | .message]}' <<<"$body")
 }
 
 echo "==> Keycloak"
@@ -122,16 +138,67 @@ can etl-dev get applications data/x no
 can no-group get applications data/x no
 can no-group get applications etl/x no
 
-echo "==> The data team deploys its own app"
+echo "==> ArgoCD cannot create namespaces"
+kubectl get namespace data >/dev/null 2>&1 && die "namespace data exists before the data team created it"
 as data-dev POST /api/v1/applications "$(app data-team-app data data "$REPO_URL" ci/fixtures/team-app)"
 [[ $status == 200 ]] || die "data-dev could not create data-team-app: HTTP $status $body"
 ok "data-dev created data-team-app in project data"
-as data-dev POST /api/v1/applications/data-team-app/sync '{}'
-[[ $status == 200 ]] || die "data-dev could not sync data-team-app: HTTP $status $body"
-wait_op data-team-app data-dev
-[[ $phase == Succeeded ]] || die "data-team-app sync $phase: $(jq -c .status.operationState <<<"$body")"
+sync data-team-app data-dev
+[[ $phase != Succeeded ]] || die "data-team-app synced before namespace data existed"
+ok "data-team-app does not sync while namespace data does not exist ($phase)"
+# Asking ArgoCD to create the namespace does not help either.
+as data-dev POST /api/v1/applications \
+  "$(app data-auto-ns data data-auto "$REPO_URL" ci/fixtures/team-app | jq '.spec.syncPolicy.syncOptions = ["CreateNamespace=true"]')"
+[[ $status == 200 ]] || die "data-dev could not create data-auto-ns: HTTP $status $body"
+sync data-auto-ns data-dev
+[[ $phase != Succeeded ]] || die "data-auto-ns synced with CreateNamespace=true: $msg"
+kubectl get namespace data-auto >/dev/null 2>&1 && die "ArgoCD created namespace data-auto"
+grep -qiE 'not permitted|does not create namespaces' <<<"$msg" || die "data-auto-ns failed for another reason: $msg"
+ok "CreateNamespace=true does not create namespace data-auto ($(grep -oiE '[^"]*(not permitted|does not create namespaces)[^".]*' <<<"$msg" | head -1))"
+as data-dev DELETE /api/v1/applications/data-auto-ns
+[[ $status == 200 ]] || die "data-dev could not delete data-auto-ns: HTTP $status $body"
+
+echo "==> The data team creates its namespace in its Rancher project"
+if [[ -n ${RANCHER_URL:-} ]]; then
+  source scripts/rancher-lib.sh
+  ras data-dev POST /k8s/clusters/local/api/v1/namespaces "$(namespace data p-data)"
+  [[ $status == 201 ]] || die "data-dev could not create namespace data in Rancher: HTTP $status $body"
+  ok "data-dev logged in to Rancher through Keycloak and created namespace data in project p-data"
+else
+  # Without Rancher, create it as Rancher's UI does: the same object.
+  namespace() {
+    jq -n --arg n "$1" --arg p "local:$2" '{apiVersion: "v1", kind: "Namespace", metadata: {name: $n,
+      annotations: {"field.cattle.io/projectId": $p}, labels: {"pod-security.kubernetes.io/enforce": "baseline"}}}'
+  }
+  kubectl create -f - <<<"$(namespace data p-data)" >/dev/null
+  ok "namespace data created in project p-data, as Rancher does (RANCHER_URL unset)"
+fi
+
+echo "==> Namespace rules (admission policy)"
+# refused_ns DESCRIPTION NAME PROJECT ENFORCE PATTERN [AS]: creating the namespace must fail with PATTERN.
+refused_ns() {
+  local obj out
+  obj=$(jq -n --arg n "$2" --arg p "${3:+local:$3}" --arg e "$4" '{apiVersion: "v1", kind: "Namespace",
+    metadata: {name: $n, annotations: (if $p == "" then {} else {"field.cattle.io/projectId": $p} end),
+      labels: {"pod-security.kubernetes.io/enforce": $e}}}')
+  if out=$(kubectl ${6:+--as "$6"} create --dry-run=server -f - <<<"$obj" 2>&1); then
+    die "namespace $2 ($1) was allowed"
+  fi
+  grep -q "$5" <<<"$out" || die "namespace $2 ($1) refused for another reason: $out"
+  ok "refused: $1 ($5)"
+}
+refused_ns "data-x outside any project" data-x "" baseline "can only be created in Rancher project p-data"
+refused_ns "data-x in the etl project" data-x p-etl baseline "can only be created in Rancher project p-data"
+refused_ns "scratch in the data project" scratch p-data baseline "must be named data or data-<name>"
+refused_ns "data-x with privileged pods" data-x p-data privileged "baseline or restricted"
+refused_ns "data-x created by ArgoCD" data-x p-data baseline "ArgoCD does not create namespaces" \
+  system:serviceaccount:argocd:argocd-application-controller
+
+echo "==> The data team deploys its own app"
+sync data-team-app data-dev
+[[ $phase == Succeeded ]] || die "data-team-app sync $phase: $msg"
 kubectl -n data rollout status deploy/team-app --timeout=3m
-ok "data-team-app synced and team-app is running in namespace data"
+ok "data-team-app synced now that namespace data exists, and team-app is running"
 
 echo "==> The platform admin creates an app for the ETL team"
 # The etl repo is a placeholder, so skip repo validation; nothing syncs.

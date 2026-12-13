@@ -1,0 +1,27 @@
+# What a team member may do in their Rancher project: create (and so manage)
+# namespaces in it, set their Pod Security level, and look at everything.
+# Nothing else. Workloads are deployed through ArgoCD, not through Rancher.
+#
+#   namespaces: create       Rancher turns this into "manage-namespaces" on the
+#                            project: create, edit and delete its namespaces.
+#   projects: updatepsa      set the pod-security.kubernetes.io labels, which
+#                            Rancher's webhook otherwise refuses. The admission
+#                            policy in manifests/policies only allows baseline
+#                            or restricted.
+#   read-only (inherited)    see the project's workloads, logs and events.
+apiVersion: management.cattle.io/v3
+kind: RoleTemplate
+metadata:
+  name: namespace-self-service
+displayName: Namespace self-service
+description: Create the team's namespaces in its project and view its workloads. Deploy through ArgoCD.
+context: project
+roleTemplateNames:
+  - read-only
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [create]
+  - apiGroups: [management.cattle.io]
+    resources: [projects]
+    verbs: [updatepsa]

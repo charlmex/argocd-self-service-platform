@@ -1,6 +1,6 @@
 {
-  "realm": "argocd",
-  "displayName": "Argo CD",
+  "realm": "platform",
+  "displayName": "Platform",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
@@ -82,6 +82,58 @@
             "id.token.claim": "true",
             "access.token.claim": "true",
             "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rancher",
+      "name": "Rancher",
+      "description": "Rancher UI login (OIDC, confidential client). Same groups as ArgoCD; Rancher matches them by name (Data), ArgoCD by full path (/Users/Data).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "https://rancher.example.com",
+      "adminUrl": "https://rancher.example.com",
+      "baseUrl": "/dashboard",
+      "redirectUris": [
+        "https://rancher.example.com/verify-auth"
+      ],
+      "webOrigins": [
+        "https://rancher.example.com"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://rancher.example.com/dashboard/auth/login"
+      },
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "rancher",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
           }
         }
       ]

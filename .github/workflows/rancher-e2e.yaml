@@ -1,0 +1,79 @@
+name: rancher-e2e
+
+# The namespace-first flow through a real Rancher: teams log in to Rancher
+# through Keycloak, create their namespaces in their Rancher project, and
+# ArgoCD deploys into them. Rancher is heavy (about 10 extra minutes), so this
+# is its own workflow and does not hold up the validate badge. It runs when
+# the access model changes, weekly, and on demand.
+
+on:
+  push:
+    paths:
+      - manifests/**
+      - scripts/**
+      - ci/**
+      - .github/workflows/rancher-e2e.yaml
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # renovate: datasource=helm registryUrl=https://releases.rancher.com/server-charts/latest depName=rancher
+  RANCHER_VERSION: 2.16.0
+
+jobs:
+  rancher:
+    name: kind + Keycloak + ArgoCD + Rancher namespace self-service
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+          config: ci/kind-config.yaml
+          cluster_name: self-service
+
+      - name: Install Keycloak, ArgoCD and Rancher with this repo's config
+        env:
+          SKIP_CLUSTER: "1"
+          WITH_RANCHER: "1"
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          echo '127.0.0.1 keycloak.keycloak.svc.cluster.local' | sudo tee -a /etc/hosts
+          scripts/kind-up.sh
+
+      - name: Teams create namespaces in Rancher, then deploy with ArgoCD
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          REVISION: ${{ github.sha }}
+          RANCHER_URL: https://localhost:9443
+        run: scripts/smoke-test.sh
+
+      - name: Log in to Rancher as each team and check what they can do
+        env:
+          RANCHER_URL: https://localhost:9443
+        run: scripts/rancher-test.sh
+
+      - name: Dump state on failure
+        if: failure()
+        run: |
+          kubectl get projects.management.cattle.io -A -o wide || true
+          kubectl get projectroletemplatebindings.management.cattle.io -A || true
+          kubectl get authconfigs.management.cattle.io keycloakoidc -o yaml | grep -v -i secret || true
+          kubectl get namespaces --show-labels || true
+          kubectl -n argocd get applications -o wide || true
+          kubectl get pods -A || true
+          kubectl -n cattle-system logs deploy/rancher --tail=150 || true
+          kubectl -n cattle-system logs deploy/rancher-webhook --tail=60 || true
+          kubectl -n keycloak logs deploy/keycloak --tail=60 || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40 || true

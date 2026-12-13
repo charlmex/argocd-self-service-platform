@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Static checks, run in CI and before pushing:
 #   1. kubeconform: every manifest is valid against the Kubernetes schemas,
-#      and the AppProjects against the ArgoCD CRD schema.
+#      and the AppProjects and Rancher resources against their CRD schemas.
 #   2. The realm export is valid JSON.
-#   3. check-access-model.py: the ArgoCD config, AppProjects, namespaces and
-#      Keycloak realm agree with each other and with docs/access-model.md.
+#   3. check-access-model.py: the ArgoCD config, AppProjects, Rancher
+#      projects and bindings, namespace admission policy and Keycloak realm
+#      agree with each other and with docs/access-model.md.
 #   4. argocd admin settings rbac: the global policy parses, platform admins
 #      get admin, and nobody else gets anything from it.
 #

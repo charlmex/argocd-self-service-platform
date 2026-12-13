@@ -1,0 +1,37 @@
+# Rancher login through the same Keycloak realm as ArgoCD ("platform").
+#
+# Rancher's keycloakoidc provider reads the "groups" claim of the rancher
+# client, which carries group names (Data, ETL, Admin). ArgoCD's client carries
+# full paths (/Users/Data). They are the same Keycloak groups, so adding a
+# person to /Users/Data gives them the data project in both tools at once.
+#
+# The client secret is NOT stored here. Rancher reads it from the Secret
+# cattle-global-data/keycloakoidcconfig-clientsecret, key "clientsecret"
+# (see docs/deployment-guide.md).
+apiVersion: management.cattle.io/v3
+kind: AuthConfig
+metadata:
+  name: keycloakoidc
+type: keyCloakOIDCConfig
+enabled: true
+
+# "restricted": only the principals below, plus anyone who is a member of a
+# Rancher project or cluster, may log in. A Keycloak user in no team group gets
+# no Rancher account, as they get no ArgoCD access.
+accessMode: restricted
+allowedPrincipalIds:
+  - keycloakoidc_group://Admin
+
+clientId: rancher
+clientSecret: cattle-global-data:keycloakoidcconfig-clientsecret
+# Rancher's callback; must be a redirect URI of the rancher client in Keycloak.
+rancherUrl: https://rancher.example.com/verify-auth
+issuer: https://keycloak.example.com/realms/platform
+authEndpoint: https://keycloak.example.com/realms/platform/protocol/openid-connect/auth
+tokenEndpoint: https://keycloak.example.com/realms/platform/protocol/openid-connect/token
+userInfoEndpoint: https://keycloak.example.com/realms/platform/protocol/openid-connect/userinfo
+jwksUrl: https://keycloak.example.com/realms/platform/protocol/openid-connect/certs
+scope: openid profile email
+# Group search would need a Keycloak service account with query-groups. Groups
+# are bound here by name instead, so it stays off.
+groupSearchEnabled: false
