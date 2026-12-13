@@ -1,0 +1,86 @@
+# Who may create which namespace, enforced by the API server itself
+# (ValidatingAdmissionPolicy, no extra controller). Applies to everyone,
+# cluster admins included.
+#
+#   1. ArgoCD never creates namespaces. Not with CreateNamespace=true, not with
+#      a Namespace manifest in a team repo. The team creates the namespace in
+#      Rancher first; until then the deploy fails.
+#   2. A namespace named after a team ("data", "data-*") can only exist inside
+#      that team's Rancher project, so the AppProject destination "data-*"
+#      always means "a namespace the data team created".
+#   3. A namespace in a team's Rancher project must carry the team's name, so
+#      one team cannot create a namespace another team's ArgoCD project deploys to.
+#   4. A namespace in a team's project must enforce Pod Security at baseline or
+#      restricted. Teams set this label themselves when they create it.
+#
+# teams maps each Rancher project (field.cattle.io/projectId) to the team, and
+# so to the namespace prefix and the ArgoCD project. scripts/check-access-model.py
+# checks it matches manifests/rancher/projects.yaml and the AppProjects.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: team-namespaces
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["namespaces"]
+  variables:
+    - name: teams
+      expression: >-
+        {'local:p-data': 'data', 'local:p-etl': 'etl',
+         'local:p-devops': 'devops', 'local:p-collaboration': 'collaboration'}
+    - name: project
+      expression: >-
+        has(object.metadata.annotations) && 'field.cattle.io/projectId' in object.metadata.annotations
+        ? object.metadata.annotations['field.cattle.io/projectId'] : ''
+    - name: name
+      expression: object.metadata.name
+    # The teams whose prefix this namespace's name carries (at most one).
+    - name: owners
+      expression: >-
+        variables.teams.map(p, variables.teams[p])
+        .filter(t, variables.name == t || variables.name.startsWith(t + '-'))
+    - name: inTeamProject
+      expression: variables.project in variables.teams
+  validations:
+    - expression: >-
+        !(request.operation == 'CREATE' && request.userInfo.username.startsWith('system:serviceaccount:argocd:'))
+      message: >-
+        ArgoCD does not create namespaces. Create the namespace in your team's
+        Rancher project first, then sync again.
+      reason: Forbidden
+    - expression: >-
+        variables.owners.all(t, variables.inTeamProject && variables.teams[variables.project] == t)
+      messageExpression: >-
+        'namespace ' + variables.name + ' belongs to team ' + variables.owners[0]
+        + ': it can only be created in Rancher project p-' + variables.owners[0]
+      reason: Forbidden
+    - expression: >-
+        !variables.inTeamProject
+        || variables.name == variables.teams[variables.project]
+        || variables.name.startsWith(variables.teams[variables.project] + '-')
+      messageExpression: >-
+        'namespaces in Rancher project ' + variables.project + ' must be named '
+        + variables.teams[variables.project] + ' or ' + variables.teams[variables.project] + '-<name>'
+      reason: Forbidden
+    - expression: >-
+        !variables.inTeamProject
+        || (has(object.metadata.labels)
+            && 'pod-security.kubernetes.io/enforce' in object.metadata.labels
+            && object.metadata.labels['pod-security.kubernetes.io/enforce'] in ['baseline', 'restricted'])
+      message: >-
+        namespaces in a team project must set pod-security.kubernetes.io/enforce
+        to baseline or restricted
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: team-namespaces
+spec:
+  policyName: team-namespaces
+  validationActions: [Deny]

@@ -1,5 +1,6 @@
 # ---------------------------- Data Team Project ----------------------------
-# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Boundary: one Git repo, the namespaces of the team's Rancher project, no
+# cluster-scoped resources.
 # Keycloak group /Users/Data is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -16,9 +17,15 @@ spec:
   sourceRepos:
     - https://github.com/example-org/data-apps.git
 
-  # Only the team's own namespace on the in-cluster API server
+  # Only the namespaces the team creates in its Rancher project (p-data):
+  # "data" and "data-*". The admission policy in manifests/policies only lets
+  # those names exist inside that project. ArgoCD cannot create any of them:
+  # Namespace is not in clusterResourceWhitelist, and the same policy refuses
+  # namespace creation by ArgoCD's service accounts.
   destinations:
     - namespace: data
+      server: https://kubernetes.default.svc
+    - namespace: data-*
       server: https://kubernetes.default.svc
 
   # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
@@ -77,7 +84,8 @@ spec:
         - p, proj:data:developer, logs, get, data/*, allow
 ---
 # ---------------------------- ETL Team Project ----------------------------
-# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Boundary: one Git repo, the namespaces of the team's Rancher project, no
+# cluster-scoped resources.
 # Keycloak group /Users/ETL is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -94,9 +102,15 @@ spec:
   sourceRepos:
     - https://github.com/example-org/etl-apps.git
 
-  # Only the team's own namespace on the in-cluster API server
+  # Only the namespaces the team creates in its Rancher project (p-etl):
+  # "etl" and "etl-*". The admission policy in manifests/policies only lets
+  # those names exist inside that project. ArgoCD cannot create any of them:
+  # Namespace is not in clusterResourceWhitelist, and the same policy refuses
+  # namespace creation by ArgoCD's service accounts.
   destinations:
     - namespace: etl
+      server: https://kubernetes.default.svc
+    - namespace: etl-*
       server: https://kubernetes.default.svc
 
   # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
@@ -155,7 +169,8 @@ spec:
         - p, proj:etl:developer, logs, get, etl/*, allow
 ---
 # ---------------------------- Collaboration Team Project ----------------------------
-# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Boundary: one Git repo, the namespaces of the team's Rancher project, no
+# cluster-scoped resources.
 # Keycloak group /Users/Collaboration is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -172,9 +187,15 @@ spec:
   sourceRepos:
     - https://github.com/example-org/collaboration-apps.git
 
-  # Only the team's own namespace on the in-cluster API server
+  # Only the namespaces the team creates in its Rancher project (p-collaboration):
+  # "collaboration" and "collaboration-*". The admission policy in manifests/policies only lets
+  # those names exist inside that project. ArgoCD cannot create any of them:
+  # Namespace is not in clusterResourceWhitelist, and the same policy refuses
+  # namespace creation by ArgoCD's service accounts.
   destinations:
     - namespace: collaboration
+      server: https://kubernetes.default.svc
+    - namespace: collaboration-*
       server: https://kubernetes.default.svc
 
   # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,
@@ -233,7 +254,8 @@ spec:
         - p, proj:collaboration:developer, logs, get, collaboration/*, allow
 ---
 # ---------------------------- DevOps Team Project ----------------------------
-# Boundary: one Git repo, one namespace, no cluster-scoped resources.
+# Boundary: one Git repo, the namespaces of the team's Rancher project, no
+# cluster-scoped resources.
 # Keycloak group /Users/Devops is mapped to the "developer" role below.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -250,9 +272,15 @@ spec:
   sourceRepos:
     - https://github.com/example-org/devops-apps.git
 
-  # Only the team's own namespace on the in-cluster API server
+  # Only the namespaces the team creates in its Rancher project (p-devops):
+  # "devops" and "devops-*". The admission policy in manifests/policies only lets
+  # those names exist inside that project. ArgoCD cannot create any of them:
+  # Namespace is not in clusterResourceWhitelist, and the same policy refuses
+  # namespace creation by ArgoCD's service accounts.
   destinations:
     - namespace: devops
+      server: https://kubernetes.default.svc
+    - namespace: devops-*
       server: https://kubernetes.default.svc
 
   # Empty list = no cluster-scoped resources at all (no CRDs, ClusterRoles,

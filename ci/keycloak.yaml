@@ -1,5 +1,5 @@
 # Keycloak for the end-to-end test only: dev mode, in-memory database, the
-# realm imported on start from the argocd-realm ConfigMap (a copy of
+# realm imported on start from the platform-realm ConfigMap (a copy of
 # manifests/keycloak/realm-export.json plus test users; see scripts/kind-up.sh).
 #
 # The issuer has to be the same URL for ArgoCD (inside the cluster) and for the
@@ -65,7 +65,7 @@ spec:
       volumes:
         - name: realm
           configMap:
-            name: argocd-realm
+            name: platform-realm
 ---
 apiVersion: v1
 kind: Service

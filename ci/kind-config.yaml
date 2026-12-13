@@ -3,6 +3,7 @@
 # reaches them without port-forwarding:
 #   http://keycloak.keycloak.svc.cluster.local:8080  (with an /etc/hosts entry)
 #   https://localhost:8443                            (ArgoCD)
+#   https://localhost:9443                            (Rancher, WITH_RANCHER=1 only)
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: self-service
@@ -16,4 +17,7 @@ nodes:
         protocol: TCP
       - containerPort: 30443
         hostPort: 8443
+        protocol: TCP
+      - containerPort: 30444
+        hostPort: 9443
         protocol: TCP

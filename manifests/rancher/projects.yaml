@@ -1,0 +1,127 @@
+# One Rancher project per team, mirroring the ArgoCD AppProject of the same
+# name (manifests/argocd/project.yaml). Teams create their namespaces inside
+# their project in Rancher; ArgoCD then deploys into them.
+#
+# The project is where the platform's guardrails live, so no team has to (or
+# can) create them: every namespace created in the project gets a
+# ResourceQuota (namespaceDefaultResourceQuota, out of the project total) and a
+# LimitRange (containerDefaultResourceLimit) from Rancher.
+#
+# Projects are named p-<team> in the "local" cluster; their PRTBs live in the
+# backing namespace Rancher creates for them, local-p-<team>.
+---
+apiVersion: management.cattle.io/v3
+kind: Project
+metadata:
+  name: p-data
+  namespace: local
+  annotations:
+    # Applied from git, not by a person: no owner binding for whoever applied it.
+    field.cattle.io/no-creator-rbac: "true"
+spec:
+  clusterName: local
+  displayName: data
+  description: "Data team: namespaces data and data-*, deployed to by ArgoCD project data"
+  resourceQuota:
+    limit:
+      pods: "50"
+      requestsCpu: "4"
+      requestsMemory: 8Gi
+      limitsMemory: 16Gi
+  namespaceDefaultResourceQuota:
+    limit:
+      pods: "20"
+      requestsCpu: "1"
+      requestsMemory: 2Gi
+      limitsMemory: 4Gi
+  containerDefaultResourceLimit:
+    requestsCpu: 50m
+    requestsMemory: 64Mi
+    limitsMemory: 256Mi
+---
+apiVersion: management.cattle.io/v3
+kind: Project
+metadata:
+  name: p-etl
+  namespace: local
+  annotations:
+    # Applied from git, not by a person: no owner binding for whoever applied it.
+    field.cattle.io/no-creator-rbac: "true"
+spec:
+  clusterName: local
+  displayName: etl
+  description: "ETL team: namespaces etl and etl-*, deployed to by ArgoCD project etl"
+  resourceQuota:
+    limit:
+      pods: "50"
+      requestsCpu: "4"
+      requestsMemory: 8Gi
+      limitsMemory: 16Gi
+  namespaceDefaultResourceQuota:
+    limit:
+      pods: "20"
+      requestsCpu: "1"
+      requestsMemory: 2Gi
+      limitsMemory: 4Gi
+  containerDefaultResourceLimit:
+    requestsCpu: 50m
+    requestsMemory: 64Mi
+    limitsMemory: 256Mi
+---
+apiVersion: management.cattle.io/v3
+kind: Project
+metadata:
+  name: p-devops
+  namespace: local
+  annotations:
+    # Applied from git, not by a person: no owner binding for whoever applied it.
+    field.cattle.io/no-creator-rbac: "true"
+spec:
+  clusterName: local
+  displayName: devops
+  description: "DevOps team: namespaces devops and devops-*, deployed to by ArgoCD project devops"
+  resourceQuota:
+    limit:
+      pods: "50"
+      requestsCpu: "4"
+      requestsMemory: 8Gi
+      limitsMemory: 16Gi
+  namespaceDefaultResourceQuota:
+    limit:
+      pods: "20"
+      requestsCpu: "1"
+      requestsMemory: 2Gi
+      limitsMemory: 4Gi
+  containerDefaultResourceLimit:
+    requestsCpu: 50m
+    requestsMemory: 64Mi
+    limitsMemory: 256Mi
+---
+apiVersion: management.cattle.io/v3
+kind: Project
+metadata:
+  name: p-collaboration
+  namespace: local
+  annotations:
+    # Applied from git, not by a person: no owner binding for whoever applied it.
+    field.cattle.io/no-creator-rbac: "true"
+spec:
+  clusterName: local
+  displayName: collaboration
+  description: "Collaboration team: namespaces collaboration and collaboration-*, deployed to by ArgoCD project collaboration"
+  resourceQuota:
+    limit:
+      pods: "50"
+      requestsCpu: "4"
+      requestsMemory: 8Gi
+      limitsMemory: 16Gi
+  namespaceDefaultResourceQuota:
+    limit:
+      pods: "20"
+      requestsCpu: "1"
+      requestsMemory: 2Gi
+      limitsMemory: 4Gi
+  containerDefaultResourceLimit:
+    requestsCpu: 50m
+    requestsMemory: 64Mi
+    limitsMemory: 256Mi

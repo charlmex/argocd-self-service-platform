@@ -1,0 +1,39 @@
+# Each team's Keycloak group gets the namespace-self-service role in its own
+# Rancher project, and nothing in any other project. The group principal is
+# keycloakoidc_group://<group name>: Rancher matches groups by name, not path.
+---
+apiVersion: management.cattle.io/v3
+kind: ProjectRoleTemplateBinding
+metadata:
+  name: data-namespace-self-service
+  namespace: local-p-data
+projectName: local:p-data
+roleTemplateName: namespace-self-service
+groupPrincipalName: keycloakoidc_group://Data
+---
+apiVersion: management.cattle.io/v3
+kind: ProjectRoleTemplateBinding
+metadata:
+  name: etl-namespace-self-service
+  namespace: local-p-etl
+projectName: local:p-etl
+roleTemplateName: namespace-self-service
+groupPrincipalName: keycloakoidc_group://ETL
+---
+apiVersion: management.cattle.io/v3
+kind: ProjectRoleTemplateBinding
+metadata:
+  name: devops-namespace-self-service
+  namespace: local-p-devops
+projectName: local:p-devops
+roleTemplateName: namespace-self-service
+groupPrincipalName: keycloakoidc_group://Devops
+---
+apiVersion: management.cattle.io/v3
+kind: ProjectRoleTemplateBinding
+metadata:
+  name: collaboration-namespace-self-service
+  namespace: local-p-collaboration
+projectName: local:p-collaboration
+roleTemplateName: namespace-self-service
+groupPrincipalName: keycloakoidc_group://Collaboration

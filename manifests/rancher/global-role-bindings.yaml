@@ -1,0 +1,14 @@
+# Platform admins: the same Keycloak group that gets role:admin in ArgoCD
+# (argocd-rbac-cm) gets Rancher's admin global role.
+#
+# Team groups get no global role here. Everything they can do in Rancher comes
+# from their project binding (project-role-bindings.yaml). Rancher still gives
+# every new user its default global role: set that to "user-base" (log in,
+# nothing else) instead of "user" (which may create clusters); see
+# docs/deployment-guide.md.
+apiVersion: management.cattle.io/v3
+kind: GlobalRoleBinding
+metadata:
+  name: keycloak-platform-admins
+globalRoleName: admin
+groupPrincipalName: keycloakoidc_group://Admin

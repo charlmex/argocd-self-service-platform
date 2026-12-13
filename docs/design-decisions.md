@@ -115,7 +115,7 @@ ArgoCD Self-Service
 
 ↓
 
-Automated Namespace Provisioning
+Namespace Self-Service in Rancher (done, Decision 6)
 
 ↓
 
@@ -129,6 +129,33 @@ Developer Portal
 
 Complete Internal Developer Platform
 ```
+
+---
+
+# Decision 6: Teams Create Namespaces in Rancher, ArgoCD Never Does
+
+## Context
+
+Each AppProject has no cluster-scoped resources, so a team's ArgoCD project cannot create the namespace it deploys to. Something else has to. The two obvious answers both hurt: the platform team creating every namespace turns each new namespace into a ticket, and letting ArgoCD create them (`CreateNamespace=true` plus `Namespace` in the allow-list) lets any team create any namespace with any labels, Pod Security included, as a side effect of a sync.
+
+## Decision
+
+Teams create their own namespaces, in Rancher, inside a Rancher project that mirrors their AppProject. Rancher and ArgoCD log in through the same Keycloak realm and match the same groups, so one group membership grants both. ArgoCD can never create a namespace, enforced by a `ValidatingAdmissionPolicy`, and the AppProject's destinations (`<team>`, `<team>-*`) only match namespaces the policy lets exist in that team's Rancher project.
+
+## Reasoning
+
+* Creating a namespace stays a deliberate act by the team that owns it, not a side effect of a deploy, and needs no ticket.
+* The Rancher project is the platform-owned boundary around the team's namespaces: every new namespace gets the project's quota and default limits, so teams never write ResourceQuotas or LimitRanges.
+* Teams choose their Pod Security level, but only `baseline` or `restricted`.
+* The admission policy runs in the API server for everyone, so the naming and ownership rules hold whether the namespace comes from Rancher's UI, kubectl or a controller.
+
+## Trade-offs
+
+* Rancher is one more system to run and upgrade. On a kind cluster it is heavy enough that its CI test runs as a separate workflow.
+* Rancher matches Keycloak groups by name, ArgoCD by path, so group names must be unique across the realm.
+* A team's first deploy fails until the namespace exists. That is intended, and the sync error says what to do.
+
+The longer argument is in the handbook: [Namespace-first self-service](https://github.com/charlmex/platform-engineering-handbook/blob/main/docs/architecture/namespace-first-self-service.md).
 
 ---
 
