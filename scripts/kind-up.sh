@@ -111,6 +111,15 @@ kubectl -n argocd rollout restart deploy/argocd-server
 kubectl -n argocd rollout status deploy/argocd-repo-server --timeout=5m
 kubectl -n argocd rollout status deploy/argocd-server --timeout=5m
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=5m
+# The rollout is done before the old argocd-server pod has drained, and its
+# connections get reset. Wait until the API answers through the NodePort, and
+# for the old pod to go.
+for _ in $(seq 1 40); do
+  [[ $(kubectl -n argocd get pods -l app.kubernetes.io/name=argocd-server -o name | wc -l) == 1 ]] &&
+    curl -ksf "${ARGOCD_URL}/api/version" >/dev/null && break
+  sleep 3
+done
+curl -ksSf "${ARGOCD_URL}/api/version"; echo
 
 cat <<MSG
 
