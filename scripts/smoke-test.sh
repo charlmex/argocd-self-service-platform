@@ -42,7 +42,9 @@ token() {
 # as USER METHOD PATH [JSON]: call the ArgoCD API as USER. Sets $status and $body.
 as() {
   local out
-  out=$(curl -ksS -w '\n%{http_code}' -X "$2" "$ARGOCD$3" \
+  # Retry connection errors only (curl without -f treats any HTTP status as a
+  # response), e.g. while a restarted argocd-server's old pod drains.
+  out=$(curl -ksS --retry 5 --retry-delay 3 --retry-all-errors -w '\n%{http_code}' -X "$2" "$ARGOCD$3" \
     -H "Authorization: Bearer $(token "$1")" -H 'Content-Type: application/json' \
     ${4:+--data "$4"})
   status=${out##*$'\n'}
