@@ -7,7 +7,7 @@
 # then logs in as each test user and checks what they can and cannot do.
 #
 #   scripts/kind-up.sh                 # create the cluster and install everything
-#   WITH_RANCHER=1 scripts/kind-up.sh  # ... and Rancher (about 8 GB RAM, 10 minutes)
+#   WITH_RANCHER=1 scripts/kind-up.sh  # ... and Rancher (a few GB more RAM, a few minutes more)
 #   SKIP_CLUSTER=1 scripts/kind-up.sh  # reuse the current kube context (CI)
 #
 # Test-only changes, all made to copies; the files in manifests/ are applied

@@ -2,9 +2,9 @@ name: rancher-e2e
 
 # The namespace-first flow through a real Rancher: teams log in to Rancher
 # through Keycloak, create their namespaces in their Rancher project, and
-# ArgoCD deploys into them. Rancher is heavy (about 10 extra minutes), so this
-# is its own workflow and does not hold up the validate badge. It runs when
-# the access model changes, weekly, and on demand.
+# ArgoCD deploys into them. Rancher roughly doubles the run time and is a big
+# moving part, so this is its own workflow and does not hold up the validate
+# badge. It runs when the access model changes, weekly, and on demand.
 
 on:
   push:

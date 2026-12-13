@@ -365,7 +365,7 @@ CI checks this table on every push; see [Continuous Integration](#-continuous-in
 scripts/kind-up.sh      # kind cluster with Keycloak, ArgoCD and this repo's config
 scripts/smoke-test.sh   # log in as each test user and check their access
 
-# or with Rancher too (about 8 GB of RAM, 10 minutes more):
+# or with Rancher too (a few GB more RAM, a few minutes more):
 WITH_RANCHER=1 scripts/kind-up.sh
 RANCHER_URL=https://localhost:9443 scripts/smoke-test.sh && scripts/rancher-test.sh
 ```
@@ -391,7 +391,7 @@ RANCHER_URL=https://localhost:9443 scripts/smoke-test.sh && scripts/rancher-test
 5. Checks the namespace policy: no team-named namespace outside its project, no other team's prefix inside a project, no privileged Pod Security, no namespaces from ArgoCD
 6. Checks the project boundaries: the data project cannot target the `etl` namespace or use any repo but its own, and ArgoCD refuses to sync a ClusterRole or a NetworkPolicy from the data team's repo
 
-**Rancher end-to-end test** ([`rancher-e2e.yaml`](.github/workflows/rancher-e2e.yaml), [`scripts/rancher-test.sh`](scripts/rancher-test.sh)): the same cluster plus Rancher with this repo's `manifests/rancher`. The data team logs in to Rancher through Keycloak (the real browser code flow, form and all) and creates namespace `data` there before deploying. Then each user logs in to Rancher and the test checks: each team sees only its own project, `no-group` cannot log in, the data team can create and delete `data-*` namespaces in `p-data` and they get the project's quota and limits, but cannot create namespaces in `p-etl` or outside a project, cannot create privileged namespaces, and cannot create Deployments or RoleBindings through Rancher. Rancher adds about ten minutes, so this is its own workflow: it runs when the manifests or scripts change, weekly, and on demand.
+**Rancher end-to-end test** ([`rancher-e2e.yaml`](.github/workflows/rancher-e2e.yaml), [`scripts/rancher-test.sh`](scripts/rancher-test.sh)): the same cluster plus Rancher with this repo's `manifests/rancher`. The data team logs in to Rancher through Keycloak (the real browser code flow, form and all) and creates namespace `data` there before deploying. Then each user logs in to Rancher and the test checks: each team sees only its own project, `no-group` cannot log in, the data team can create and delete `data-*` namespaces in `p-data` and they get the project's quota and limits, but cannot create namespaces in `p-etl` or outside a project, cannot create privileged namespaces, and cannot create Deployments or RoleBindings through Rancher. Rancher roughly doubles the run time (about 6 minutes against 3 in CI) and adds a large moving part, so this is its own workflow and a Rancher hiccup never turns the main badge red: it runs when the manifests or scripts change, weekly, and on demand.
 
 ---
 
