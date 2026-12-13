@@ -1,0 +1,82 @@
+name: validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # renovate: datasource=github-releases depName=yannh/kubeconform
+  KUBECONFORM_VERSION: v0.8.0
+  # renovate: datasource=github-releases depName=argoproj/argo-cd
+  ARGOCD_VERSION: v3.6.6
+
+jobs:
+  static:
+    name: kubeconform, access model, RBAC policy
+    # A PR from a branch in this repo is already covered by the push run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install kubeconform and the argocd CLI
+        run: |
+          mkdir -p "$HOME/bin" && echo "$HOME/bin" >> "$GITHUB_PATH"
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C "$HOME/bin" kubeconform
+          curl -sSL -o "$HOME/bin/argocd" "https://github.com/argoproj/argo-cd/releases/download/${ARGOCD_VERSION}/argocd-linux-amd64"
+          chmod +x "$HOME/bin/"*
+          python3 -c 'import yaml' 2>/dev/null || pip install --user pyyaml
+
+      - name: Validate
+        run: scripts/validate.sh
+
+  e2e:
+    name: kind + Keycloak + ArgoCD access test
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+          config: ci/kind-config.yaml
+          cluster_name: self-service
+
+      - name: Install Keycloak and ArgoCD with this repo's config
+        env:
+          SKIP_CLUSTER: "1"
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          # Lets ArgoCD in the throwaway cluster clone this repo (read-only).
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          # The OIDC issuer must be one URL for ArgoCD (in the cluster) and
+          # for the test (here); the NodePort is published on 127.0.0.1.
+          echo '127.0.0.1 keycloak.keycloak.svc.cluster.local' | sudo tee -a /etc/hosts
+          scripts/kind-up.sh
+
+      - name: Log in as each team and check what they can do
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          # For a PR, deploy the PR's head commit.
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: scripts/smoke-test.sh
+
+      - name: Dump state on failure
+        if: failure()
+        run: |
+          kubectl -n argocd get applications -o wide || true
+          kubectl -n argocd get applications -o yaml | grep -A20 'conditions:\|operationState:' || true
+          kubectl get pods -A || true
+          kubectl -n argocd logs deploy/argocd-server --tail=80 || true
+          kubectl -n keycloak logs deploy/keycloak --tail=80 || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40 || true
