@@ -141,14 +141,14 @@ curl -ksSf "${ARGOCD_URL}/api/version"; echo
 
 if [[ -n "${WITH_RANCHER:-}" ]]; then
   echo "==> Installing Rancher $RANCHER_VERSION"
-  # No ingress and no cert-manager: Rancher serves its own self-signed
-  # certificate on 443, published on the host through a NodePort.
+  # No ingress and no cert-manager (tls=external): Rancher still serves its own
+  # self-signed certificate on 443, published on the host through a NodePort.
   helm repo add rancher-latest https://releases.rancher.com/server-charts/latest >/dev/null
   helm repo update rancher-latest >/dev/null
   helm upgrade --install rancher rancher-latest/rancher --version "$RANCHER_VERSION" \
     --namespace cattle-system --create-namespace \
     --set hostname=rancher.cattle-system.svc.cluster.local \
-    --set replicas=1 --set ingress.enabled=false \
+    --set replicas=1 --set networkExposure.type=none --set ingress.enabled=false --set tls=external \
     --set bootstrapPassword="$(jq -r '."rancher-admin"' <<<"$creds")"
   kubectl -n cattle-system patch service rancher --type merge -p \
     '{"spec":{"type":"NodePort","ports":[{"name":"http","port":80,"targetPort":80},{"name":"https","port":443,"targetPort":443,"nodePort":30444}]}}'
